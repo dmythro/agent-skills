@@ -1,15 +1,36 @@
 # Cloud Coding Agent Tasks
 
-Driving CodeRabbit's cloud Coding Agent from the CLI (`coderabbit code`, beta since v0.9.0) in agent mode: the record stream, what to do with each outcome, and which reruns are safe. Distilled from the [cloud task docs](https://docs.coderabbit.ai/cli/cloud-tasks) and v0.9.3 `--help`; only the read-only `code ls` was exercised here (v0.9.2). The cloud task guide does not cover the v0.9.1 additions yet -- `goal`, `archive`, `new --goal`/`--private`/`--access`, `resume --interactive` -- or v0.9.2's `autofix recover`, so their notes come from `--help` and the [CLI command reference](https://docs.coderabbit.ai/cli/reference), which is generated from v0.9.2 `--help`. v0.9.3's `permissions` and `new --access full-access` are in neither, so their notes come from `--help` alone.
+Driving CodeRabbit's cloud Coding Agent from the CLI (`coderabbit code`) in agent mode: the commands, the record stream, what to do with each outcome, and which reruns are safe. Distilled from the [cloud task docs](https://docs.coderabbit.ai/cli/cloud-tasks) (checked 2026-11-09) and v0.9.3 `--help`; only the read-only `code ls` was exercised here (v0.9.2) -- the billed and pushing commands were not, so their handling comes from those docs and `--help`. The cloud task guide does not cover the v0.9.1 additions yet -- `goal`, `archive`, `new --goal`/`--private`/`--access`, `resume --interactive` -- or v0.9.2's `autofix recover`, so their notes come from `--help` and the [CLI command reference](https://docs.coderabbit.ai/cli/reference), which is generated from v0.9.2 `--help`. v0.9.3's `permissions` and `new --access full-access` are in neither, so their notes come from `--help` alone.
+
+**Beta, v0.9.0** (`code handoff` and `code skills import` since v0.8.1; v0.9.1 renames Autopilot to Autofix and adds `goal` and `archive`; v0.9.2 adds `autofix recover`; v0.9.3 adds `permissions`). `coderabbit code` starts and follows **tasks** that CodeRabbit's Coding Agent runs in the cloud; each instruction runs as a **turn**. Tasks spend agent minutes ($0.40 per agent minute on the [pricing page](https://www.coderabbit.ai/pricing)), billed like web-app tasks. It is billed cloud work, not a review.
+
+## Commands
+
+| Command | Effect |
+|---------|--------|
+| `code ls`, `code show <task>`, `code autofix status <task>` | Read only -- rerun freely |
+| `code plan <task>` | Shows the latest finalized plan; `--approve` records a reviewer approval (not on a task you started; it does not start implementation) |
+| `code new "<prompt>"` | **Starts a billed task** from the branch on `origin` (Before Scripting). `--plan` asks for a plan before any code. v0.9.1: `--goal` starts in Goal mode with the prompt as the goal (`--goal-objective` sets it separately), `--private` hides the task from the rest of the organization, and `--access` sets repository access (Before Scripting) |
+| `code goal <task>` (v0.9.1) | Reads or edits the goal; **editing a completed goal restarts it** (Outcomes by Command) |
+| `code permissions <task>` (v0.9.3) | Reads or changes the task's repository access (Outcomes by Command) |
+| `code resume <task>` | Follows a task; `-m`, `--steer` or `--answer` send into it and start or extend billed work (Outcomes by Command) |
+| `code ask <task> "<question>"` | **Billed** side question; never changes the task |
+| `code cancel <task>` | Stops the running turn; **queued messages do not run** (Outcomes by Command) |
+| `code archive <task>` (v0.9.1) | Hides the task and makes it read-only, canceling and deleting nothing (Outcomes by Command) |
+| `code push <task>` | **Commits and pushes** the task's changes to its working branch; `--stacked` opens a pull request instead |
+| `code autofix on <task>` (or `--pr <n>`) | Autofix (formerly Autopilot; `code autopilot` on v0.9.0, an alias since) publishes the changes when the agent finishes, then **pushes fixes on its own** for CodeRabbit findings, failing required CI and merge conflicts; `off` stops it, `resume` restarts a paused one, `recover` (v0.9.2) resolves a delivery conflict (Outcomes by Command). The PR comment form: `configuration.md`, PR-Side Commands |
+| `code handoff --summary <path>` | **Uploads** a session summary, an optional plan and the discovered Codex or Claude Code transcript into a new task. The v0.8.0 top-level `coderabbit handoff` survives only as a hidden alias |
+| `code skills import [path]` | **Uploads** local skills to the cloud library (`--scope organization` shares them with the org) |
 
 ## Before Scripting
 
+- **Run billed and state-changing commands only on the user's explicit request, and get their OK before** `push`, `plan --approve`, `autofix on`/`resume`/`recover`, `goal --set`/`--clear`, `permissions --set`, `archive`, `cancel`, or pushing what a failed or canceled turn left behind. Hand `authorize_github` URLs, login commands and sensitive questions to the user; never open or answer them yourself. Where PR-side auto-review is on, each Autofix or `push` commit to a PR branch is also a PR review request (`git-pr` skill).
 - **A person signs in first**: `coderabbit auth login` (browser), then `coderabbit auth org` in an interactive terminal. There is no non-interactive path -- API-key, self-hosted and SSO-workspace logins fail with `unsupported_auth`, a missing organization fails with `organization_required`, and `auth org --agent` only lists organizations.
 - **Coding Agent must be enabled for the organization**, and the first task starts its trial if it has not begun. `billing_required` means a person must start a trial or set up billing in the web app.
 - **A task starts from the branch on `origin`** that the current branch tracks (or the same-named branch), never from the working tree: push first. A detached HEAD is refused, and `new` warns with `unpushed_commits`, `uncommitted_changes` or `branch_not_on_origin`.
 - **`handoff` needs a clean checkout on a pushed branch.** Untracked files count as changes, so keep the summary and plan files outside the repository. Each run creates another task.
-- **`--access full`** (v0.9.1, on `new` and `handoff`) requests full repository access, which needs a GitHub authorization in the browser -- a person's step, like `authorize_github`. On v0.9.3 `new --access full-access` (`full` an alias) sets that access from the first turn and needs a verified personal GitHub grant; `handoff --access full` still requests it after creation. `code permissions` (v0.9.3) changes it on an existing task.
-- **Pass `--agent` right after the command name**, and before `--plan` on `new`. Every `code` command except `skills import` accepts it; only an explicit `--agent` turns argument errors into JSON.
+- **`--access`** (v0.9.1, on `new` and `handoff`): v0.9.1 and v0.9.2 request `manual|full` after creation, and `full` needs a GitHub authorization in the browser -- a person's step, like `authorize_github`. On v0.9.3 `new --access manual|full-access` (`full` an alias) sets that access from the first turn, and full access needs a verified personal GitHub grant; `handoff --access full` still requests it after creation. `code permissions` (v0.9.3) changes it on an existing task.
+- **Pass `--agent` right after the command name** (`coderabbit code new --agent "<prompt>"`, before `--plan` on `new`). Every `code` command except `skills import` accepts it. Under a detected agent environment with piped stdout the CLI emits JSON anyway (observed under Claude Code), but only an explicit `--agent` turns argument errors into JSON.
 
 ## The Record Stream
 
@@ -37,7 +58,7 @@ A last record whose `status` or `action` is not covered here: stop and ask a per
 
 ## Commit Points and Safe Reruns
 
-**Never rerun a command after it wrote one of these records** -- the rerun creates a second task, message or billed question: `task_submitted` (`new`, carries `taskId` and `url`), `creating_task` (`handoff`), `message_sent`, `steer_sent`, `answer_sent`, `question_sent`. Save them as they arrive and follow the task with `coderabbit code resume --agent <task>` instead.
+**Never rerun a command after it wrote one of these records** -- the rerun creates a second task, message or billed question: `task_submitted` (`new`, carries `taskId` and `url`), `creating_task` (`handoff`), `message_sent`, `steer_sent`, `answer_sent`, `question_sent`. Save them as they arrive and follow the task with `coderabbit code resume --agent <task>` instead. Pass explicit task IDs, never `--last`, which can change between runs.
 
 - `message_dropped` and `steer_not_delivered` mean the send did not land: send again.
 - No last record (killed, or exit `130`/`143`) and no commit point seen from `new` or `handoff`? A task may still exist: check `coderabbit code ls --agent --repo .` before rerunning.
@@ -60,7 +81,7 @@ A last record whose `status` or `action` is not covered here: stop and ask a per
 
 Watch with no send option, or send at most one of `-m`, `--steer`, `--answer` (all need `--agent`; `-` reads stdin). The run follows the turn until it ends, the agent asks a blocking question, or 9 minutes pass.
 
-`--interactive` (v0.9.1, with `--agent`) keeps one bidirectional NDJSON session open on piped stdin instead: `message`, `steer`, `answer`, `cancel`, `show` and `close` requests go in, correlated responses and live trace events come out, and EOF detaches without stopping the task. A `message`, `steer` or `answer` sent through it starts billed work like `-m`; the request shapes are not documented yet, so prefer one send per `resume` run.
+`--interactive` (v0.9.1, with `--agent`) keeps one bidirectional NDJSON session open on piped stdin instead: `message`, `steer`, `answer`, `cancel`, `show` and `close` requests go in, correlated responses and live trace events come out, and EOF detaches without stopping the task. Opening the session alone bills nothing, but a `message`, `steer` or `answer` sent through it starts billed work like `-m`; the request shapes are not documented yet, so prefer one send per `resume` run.
 
 | Last record | Next step |
 |-------------|-----------|
@@ -98,10 +119,10 @@ Billed from `question_sent` on. A task holds 3 open side chats, an idle one expi
 
 - **`cancel`**: `complete` `cancel_pending` is not final -- poll `code show --agent <task>` until `task.turnStatus` is not `in_progress` and `task.cancellationPending` is false. Queued messages do not run afterwards: CodeRabbit pauses them where queue pause has rolled out (resume them from the task page in the web app), and automated tasks such as pull request monitoring drop them.
 - **`plan`**: `plan_stale` -- show the plan again and get approval again; `plan_not_found` -- no finished plan yet, and a code-mode task never has one.
-- **`autofix`** (v0.9.1; `autopilot` on v0.9.0, an alias since): the records keep the `autopilot` field and `autopilot_*` status codes. `autopilot_paused` (`on` only) -- run `code autofix resume --agent` on the same target; `billing_required` -- a person acts. A successful `on` or `resume` does not confirm that a repair turn started, and a failed task may need retrying or continuing before `resume`: check `code autofix status --agent <task>` (or `--pr <n>`). `recover` (v0.9.2) resolves a pending delivery conflict while keeping unpublished work; run `resume` once it finishes. Like `on` and `resume` it checks Coding Agent billing, and its records are not documented yet, so get the user's OK first and stop on any last record not covered here.
-- **`goal`** (v0.9.1): reads the goal by default. `--set <objective>` (1--4,000 characters, `-` for stdin) keeps a paused or limited state but restarts a completed goal; `--clear` removes it. Get the user's OK for either.
-- **`permissions`** (v0.9.3): reads the task's saved and active-turn repository access by default. `--set manual|full-access` (`full` an alias) applies to later turns through the existing revocation policy and never restarts or resends work; full access needs the user's verified GitHub grant and does not bypass branch protection. Get the user's OK for `--set`; its records are not documented yet, so stop on any last record not covered here.
-- **`archive`** (v0.9.1): hides the task from `ls` (`show` still reads it), makes it read-only and pauses its schedules; it can be unarchived later. Running, starting or stopping turns must finish first, and it neither cancels turns nor deletes the task.
+- **`autofix`** (v0.9.1; `autopilot` on v0.9.0, an alias since): the records keep the `autopilot` field and `autopilot_*` status codes. `autopilot_paused` (`on` only) -- run `code autofix resume --agent` on the same target; `billing_required` -- a person acts. A successful `on` or `resume` does not confirm that a repair turn started, and a failed task may need retrying or continuing before `resume`: check `code autofix status --agent <task>` (or `--pr <n>`). `recover` (v0.9.2) resolves a pending delivery conflict while keeping unpublished work; run `resume` once it finishes. Like `on` and `resume` it checks Coding Agent billing, and its records are not documented yet, so stop on any last record not covered here.
+- **`goal`** (v0.9.1): reads the goal by default. `--set <objective>` (1--4,000 characters, `-` for stdin) keeps a paused or limited state but restarts a completed goal; `--clear` removes it.
+- **`permissions`** (v0.9.3): reads the task's saved and active-turn repository access by default. `--set manual|full-access` (`full` an alias) applies to later turns through the existing revocation policy and never restarts or resends work; full access needs the user's verified GitHub grant and does not bypass branch protection. Its records are not documented yet, so stop on any last record not covered here.
+- **`archive`** (v0.9.1): hides the task from `ls` (`show` still reads it), makes it read-only and pauses its schedules; it can be unarchived later, and a repeat succeeds. Running, starting or stopping turns must finish first, and it neither cancels turns nor deletes the task.
 
 ### Any command
 
