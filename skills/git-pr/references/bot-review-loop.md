@@ -40,8 +40,12 @@ The agent drives the rounds; a `tick` is one mechanical round. **Validate every 
 
 ```text
 INPUT: PR N; MAX_ROUNDS = from the request ("loop 3" -> 3), else the Code Review Policy, else 5
-GATE:  a billable request needs an explicit loop instruction or a permissive policy. Without one,
-       READ is `R wait N` in the BACKGROUND, which posts nothing; on its 4, or a 3 that says
+SCOPE: on a PR you opened or were asked to handle, the fixes, the round's one push to its branch
+       and the replies need no ask; SKILL.md's Critical Rule 7 lists what still does. Policy
+       `PR review rounds: ask`: report each round's findings and ask before fixing
+GATE:  a billable request needs an explicit loop instruction or a `loop <= N` policy. Without one,
+       READ is `R wait N` in the BACKGROUND, which posts nothing (where the host forbids
+       self-polling, only under standing consent: bot-review-waiting.md); on its 4, or a 3 that says
        nothing is in flight (round 1 without auto-review, Copilot after a push, after a bounce
        or a failure), ASK "the next review request bills -- proceed?"
        (recommend from the last round's finding quality; for CodeRabbit after its first full
