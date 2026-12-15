@@ -112,6 +112,20 @@ gh pr view --json commits
 glab api projects/{project_id}/merge_requests/{iid}/commits | jq '[.[] | {sha:.short_id,title:.title}]'
 ```
 
+## `glab` vs `gh`
+
+| Aspect | `gh` | `glab` |
+|---|---|---|
+| MR description flag | `--body` | `--description` |
+| Delete source branch | `--delete-branch` | `--remove-source-branch` |
+| JSON output | `--json field1,field2` (filtered) | `-F json` (full resource) |
+| jq filtering | `--jq '.expr'` (native) | pipe to `\| jq '.expr'` |
+| Squash on create | `--squash` | `--squash-before-merge` |
+| GraphQL | `gh api graphql -f query='...'` | Not supported (REST only) |
+| Thread resolution | GraphQL mutation | `PUT /discussions/:id` with `resolved=true` |
+| Approval model | Review states (APPROVED, CHANGES_REQUESTED) | Approval rules + approve/revoke |
+| Pagination | `--paginate` (subcommands + api) | `--paginate` (api only), `-P` (subcommands) |
+
 ## PR/MR Metadata
 
 ### Labels and Milestones
