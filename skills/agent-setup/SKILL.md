@@ -21,7 +21,7 @@ description: >-
 1. **`status` first, `link` as a dry run, `--apply` only on the user's yes.** It replaces files in the user's home; it keeps each one as `<file>.bak-<stamp>`, but say which files it moves before applying.
 2. **The source holds rules, never secrets**: every agent reads it every session, and the user may publish it.
 3. **Keep the source small** -- it costs context in every session of every agent (Budgets).
-4. **Never edit an agent's own copy.** A linked file is the source; an unlinked one drifts. Run `link` again after installing an agent: only agents whose directory exists are linked.
+4. **Never edit an agent's own copy.** A linked file is the source; an unlinked one drifts. Only agents whose directory exists are linked, and an agent creates it on its first run or sign-in: install it, run it once, then run `link` again.
 
 ## Steps
 
