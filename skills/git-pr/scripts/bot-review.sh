@@ -20,8 +20,14 @@
 #   BOT_WAIT_UNTIL=<epoch>  with CodeRabbit's 6: when to retry (sleep-until <epoch>); Copilot's 6 sets none -- stop
 #   BOT_HEAD_LIMITED=full   HEAD's check says the round was refused: re-request with "rerequest <PR> full"
 #   BOT_AWAIT_CHAT=1        with a 3: the bot's answers in its threads are due -- poll, never re-request
-# status, tick and wait take --bounces N: the consecutive bounces so far (default 0, or BOT_BOUNCES from the
-# environment), which lengthens the backoff. Run it inside the repository's checkout: gh resolves {owner}/{repo} from it.
+#   BOT_RETRIED=1           with tick's 4: a retry is in flight (tick cooled down and re-requested, or found one);
+#                           without it nothing was requested
+#   BOT_BOUNCES=<n>         consecutive bounces before the current one, and the current bounce's check time:
+#   BOT_BOUNCE_AT=<epoch>   pass both back to the next read as --bounces <n> --bounce-at <epoch>; a read that
+#                           prints neither has no bounce current (a review ran), so pass neither
+# status, tick and wait take --bounces N and --bounce-at EPOCH (or BOT_BOUNCES / BOT_BOUNCE_AT from the environment):
+# a bounce with a newer check time than EPOCH is a new one, and the count lengthens the backoff.
+# Run it inside the repository's checkout: gh resolves {owner}/{repo} from it.
 
 # Under another sh (dash) the sourced check below misfires and the script would exit 0, which reads as "clean".
 [ -n "${BASH_VERSION:-}${ZSH_VERSION:-}" ] || { echo "bot-review.sh: run it with bash" >&2; return 64 2>/dev/null || exit 64; }
@@ -152,7 +158,8 @@ bot_check() {
 #       | 6 rate-limited (CodeRabbit: HEAD's check (bot_check) says the round was refused, or the
 #       newest notice's own timestamp + its parsed window has not elapsed; Copilot: hard limit
 #       found in the review run's CI log -- never retry). Every CodeRabbit 6 sets BOT_WAIT_UNTIL, and any
-#       rate-limited HEAD sets BOT_HEAD_LIMITED=full (bot_tick's recovery trigger).
+#       rate-limited HEAD sets BOT_HEAD_LIMITED=full (bot_tick's recovery trigger) and the bounce state
+#       (BOT_BOUNCES, BOT_BOUNCE_AT); a review completed or running on HEAD clears that state.
 #       | 7 fixes confirmed in the thread (BOT_CHAT_CONFIRM: every thread of the newest review that
 #       opened bot threads resolved BY THE BOT, its chat answer the newest comment; HEAD not reviewed,
 #       and no review is running. Commits newer than those answers are named, not re-reviewed --
@@ -168,6 +175,7 @@ bot_status() {
                                              # recovery trigger forces a from-scratch review.
   BOT_AWAIT_CHAT=""                          # set to 1 below while the bot's thread answers are due:
                                              # bot_tick then polls without re-requesting.
+  BOT_WAIT_UNTIL=""
 
   # 1) Unresolved bot threads, PR-wide: outstanding comments always win. Handle them before
   #    any re-request -- a new review on top of them just duplicates the points. `last` (the
@@ -220,6 +228,7 @@ bot_status() {
       bot_requested "$pr" && { echo "$BOT_THREAD_PREFIX review FAILED on current HEAD -- retry already requested, waiting"; return 3; }
       echo "$BOT_THREAD_PREFIX review FAILED on current HEAD -- cool down ~5 min, then re-request"; return 4
     fi
+    BOT_BOUNCES=""; BOT_BOUNCE_AT=""
     echo "No unresolved $BOT_THREAD_PREFIX threads -- clean."; return 0
   fi
 
@@ -328,15 +337,19 @@ bot_status() {
   # the tick post a fresh trigger.
   if [ -n "$chk_desc" ] && [ -n "$BOT_CHECK_LIMIT_RE" ] && printf '%s' "$chk_desc" | grep -iqE "$BOT_CHECK_LIMIT_RE"; then
     BOT_HEAD_LIMITED=full                    # this sha reads as reviewed but was not: only a full review revisits it
-    back=$(( 600 * (1 << ${BOT_BOUNCES:-0}) )); [ "$back" -gt 7200 ] && back=7200
+    # A bounce is its check's timestamp: re-reading the same bounce after its wait is not a new one,
+    # and counting it as one doubled the backoff before the first fresh trigger was ever posted.
+    if [ -n "${BOT_BOUNCE_AT:-}" ] && [ "$BOT_BOUNCE_AT" != "$chk_at" ]; then BOT_BOUNCES=$(( ${BOT_BOUNCES:-0} + 1 )); fi
+    BOT_BOUNCE_AT="$chk_at"; BOT_BOUNCES="${BOT_BOUNCES:-0}"; now="$(date +%s)"
+    back=$(( 600 * (1 << BOT_BOUNCES) )); [ "$back" -gt 7200 ] && back=7200
     until_ts="${lim_until%.*}"; [ -z "$until_ts" ] && until_ts=$(( chk_at + back ))
     # After a repeat bounce, never wait less than the backoff -- the last stated window proved
     # short. Anchored to the BOUNCE (chk_at), never to now: a deadline measured from now slides
     # forward on every poll, so the window never opens and the loop waits forever.
-    [ "${BOT_BOUNCES:-0}" -gt 0 ] && [ "$until_ts" -lt "$(( chk_at + back ))" ] && until_ts=$(( chk_at + back ))
-    if [ "$(date +%s)" -lt "$until_ts" ]; then
+    [ "$BOT_BOUNCES" -gt 0 ] && [ "$until_ts" -lt "$(( chk_at + back ))" ] && until_ts=$(( chk_at + back ))
+    if [ "$now" -lt "$until_ts" ]; then
       BOT_WAIT_UNTIL="$until_ts"
-      echo "$BOT_THREAD_PREFIX rate-limited at HEAD (status: $chk_desc) -- next review available in ~$(( (until_ts - $(date +%s)) / 60 + 1 )) min (BOT_WAIT_UNTIL=$until_ts, bounces=${BOT_BOUNCES:-0})"
+      echo "$BOT_THREAD_PREFIX rate-limited at HEAD (status: $chk_desc) -- next review available in ~$(( (until_ts - now) / 60 + 1 )) min (BOT_WAIT_UNTIL=$until_ts, earlier bounces=$BOT_BOUNCES)"
       return 6
     fi
     echo "$BOT_THREAD_PREFIX status says HEAD was NOT reviewed ($chk_desc); window elapsed -- a bounced round is never queued, post a fresh FULL-review trigger"
@@ -353,16 +366,24 @@ bot_status() {
   # already stamped as reviewed. Checked in this order, an hour-long window opened before the
   # review would otherwise report rate-limited for an hour on an already-clean HEAD.
   if [ -n "$chk_desc" ] && [ -n "$BOT_CHECK_OK_RE" ] && printf '%s' "$chk_desc" | grep -iqE "$BOT_CHECK_OK_RE"; then
+    BOT_BOUNCES=""; BOT_BOUNCE_AT=""
     echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (HEAD's check reports it reviewed: $chk_desc)."; return 0
+  fi
+  # A review running on HEAD outranks the dated ack and any quota window below: the summary
+  # comment it rewrites can still carry the previous round's clean text, dated after the push.
+  if [ -n "$chk_desc" ] && [ -n "$BOT_CHECK_RUNNING_RE" ] && printf '%s' "$chk_desc" | grep -iqE "$BOT_CHECK_RUNNING_RE"; then
+    BOT_BOUNCES=""; BOT_BOUNCE_AT=""
+    echo "$BOT_THREAD_PREFIX review of HEAD is running ($chk_desc) -- waiting, no re-request needed"; return 3
   fi
   # Same precedence for the dated ack: it is only trusted when it POSTDATES the newest notice
   # (clean_at > lim_at), so an ack that arrived after the window opened means the round ran
   # anyway -- checking it after the timer would report rate-limited on an already-clean HEAD
   # until an obsolete notice expired.
   [ "${clean_at:-0}" -gt "${lim_at:-0}" ] && { echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (trigger ack covers HEAD; no review object expected)."; return 0; }
-  if [ -n "$lim_until" ] && [ "$(date +%s)" -lt "${lim_until%.*}" ]; then
+  now="$(date +%s)"
+  if [ -n "$lim_until" ] && [ "$now" -lt "${lim_until%.*}" ]; then
     BOT_WAIT_UNTIL="${lim_until%.*}"
-    echo "$BOT_THREAD_PREFIX rate-limited -- next review available in ~$(( (${lim_until%.*} - $(date +%s)) / 60 + 1 )) min (BOT_WAIT_UNTIL=$BOT_WAIT_UNTIL)"
+    echo "$BOT_THREAD_PREFIX rate-limited -- next review available in ~$(( (${lim_until%.*} - now) / 60 + 1 )) min (BOT_WAIT_UNTIL=$BOT_WAIT_UNTIL)"
     return 6
   fi
   if bot_requested "$pr"; then
@@ -390,10 +411,11 @@ bot_requested() {
 
 # bot_tick <PR_NUMBER>   (WRITES: the one re-request)
 # Exit: 0 clean | 2 not clean | 3 pending/timed out | 5 unavailable (non-GitHub or re-request failed)
-#       4 failed (already cooled down ~5 min + re-requested -- re-run to poll) | 6 rate-limited
+#       4 failed: with BOT_RETRIED=1 it cooled down ~5 min and a retry is in flight (re-run to poll);
+#       without it the review failed while polling and nothing was requested | 6 rate-limited
 #       | 7 fixes confirmed in the thread (HEAD not re-reviewed; nothing requested)
 bot_tick() {
-  pr="$1"
+  pr="$1"; BOT_RETRIED=""
   case "$(git remote get-url origin 2>/dev/null)" in
     *github.com*) : ;;
     *) echo "GitHub-only: origin is not github.com"; return 5 ;;
@@ -412,7 +434,7 @@ bot_tick() {
     if [ "$tk_rq" -eq 1 ] && ! bot_rerequest "$pr" >/dev/null 2>&1; then
       echo "Re-request after failed review did not go through"; return 5
     fi
-    echo "Retry requested after failed review -- re-run tick to poll it"; return 4
+    BOT_RETRIED=1; echo "Retry requested after failed review -- re-run tick to poll it"; return 4
   fi
   [ "$rc" -ne 3 ] && return "$rc"            # already have an outcome (0 / 2 / 6 / 7)
 
@@ -450,16 +472,19 @@ bot_wait() {
     # count as idle; a round in flight or a lookup that failed (2) starts the count again.
     bot_requested "$pr"; case $? in 1) idle=$(( idle + 1 )) ;; *) idle=0 ;; esac
     bot_status "$pr" > "$log" 2>&1; rc=$?      # a redirect, not $(...): BOT_AWAIT_CHAT must survive
+    # One clock read per pass: with two, a verdict held back just before the grace ended could be
+    # reported a moment later as "nothing in flight".
+    now="$(date +%s)"
     # Clean, skipped and confirmed-in-the-threads can be an EARLIER round's verdict on this HEAD.
     # They end the wait only when the PR is idle, and not in the first 3 minutes, when a round
     # just requested may not show yet.
-    case "$rc" in 0|5|7) if [ "$idle" -lt 2 ] || [ "$(date +%s)" -lt "$grace" ]; then rc=3; fi ;; esac
+    case "$rc" in 0|5|7) if [ "$idle" -lt 2 ] || [ "$now" -lt "$grace" ]; then rc=3; fi ;; esac
     [ "$rc" -ne 3 ] && break
     # A fresh PR's check takes a moment to appear, so "not requested" only counts after 3 minutes.
-    if [ -z "$BOT_AWAIT_CHAT" ] && [ "$idle" -ge 2 ] && [ "$(date +%s)" -ge "$grace" ]; then
+    if [ -z "$BOT_AWAIT_CHAT" ] && [ "$idle" -ge 2 ] && [ "$now" -ge "$grace" ]; then
       echo "Nothing in flight to wait for -- the round needs a trigger (The Loop's approval gate)" >> "$log"; break
     fi
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    if [ "$now" -ge "$deadline" ]; then
       echo "Still in flight after $mins min -- report it; waiting longer is the user's call" >> "$log"; break
     fi
     sleep 60
@@ -489,19 +514,21 @@ shift; [ $# -gt 0 ] && shift
 _br_fail() { echo "bot-review.sh: $1 (bot-review.sh --help)" >&2; exit 64; }
 # A whole number without a leading zero: bash arithmetic rejects 08 as octal.
 _br_num() { case "$1" in ''|*[!0-9]*|0?*) return 1 ;; esac; }
-# --bounces N may sit anywhere after the command; the rest keep their order.
+# --bounces N and --bounce-at EPOCH may sit anywhere after the command; the rest keep their order.
 _br_n=$#
 while [ "$_br_n" -gt 0 ]; do
   _br_a=$1; shift; _br_n=$((_br_n - 1))
-  if [ "$_br_a" = --bounces ]; then
-    # With nothing left unread, $1 is an argument already moved to the end.
-    [ "$_br_n" -gt 0 ] && _br_num "$1" || _br_fail "--bounces needs a whole number"
-    BOT_BOUNCES=$1; shift; _br_n=$((_br_n - 1))
-  else
-    set -- "$@" "$_br_a"
-  fi
+  case "$_br_a" in
+    --bounces|--bounce-at)
+      # With nothing left unread, $1 is an argument already moved to the end.
+      [ "$_br_n" -gt 0 ] && _br_num "$1" || _br_fail "$_br_a needs a whole number"
+      if [ "$_br_a" = --bounces ]; then BOT_BOUNCES=$1; else BOT_BOUNCE_AT=$1; fi
+      shift; _br_n=$((_br_n - 1)) ;;
+    *) set -- "$@" "$_br_a" ;;
+  esac
 done
 _br_num "${BOT_BOUNCES:-0}" || _br_fail "--bounces needs a whole number"
+[ -z "${BOT_BOUNCE_AT:-}" ] || _br_num "$BOT_BOUNCE_AT" || _br_fail "--bounce-at needs a whole number"
 case "$_br_cmd" in
   status|tick|check|requested|fail-diag|wait|rerequest)
     _br_num "${1:-}" || _br_fail "$_br_cmd needs a PR number" ;;
@@ -519,7 +546,7 @@ case "$_br_cmd" in
   fail-diag) type bot_fail_diag >/dev/null 2>&1 || _br_fail "fail-diag is Copilot-only" ;;
 esac
 
-unset BOT_WAIT_UNTIL BOT_HEAD_LIMITED BOT_AWAIT_CHAT
+unset BOT_WAIT_UNTIL BOT_HEAD_LIMITED BOT_AWAIT_CHAT BOT_RETRIED
 case "$_br_cmd" in
   status) bot_status "$@" ;;
   tick) bot_tick "$@" ;;
@@ -539,6 +566,8 @@ case "$_br_cmd" in
     [ -n "${BOT_WAIT_UNTIL:-}" ] && echo "BOT_WAIT_UNTIL=$BOT_WAIT_UNTIL"
     [ -n "${BOT_HEAD_LIMITED:-}" ] && echo "BOT_HEAD_LIMITED=$BOT_HEAD_LIMITED"
     [ -n "${BOT_AWAIT_CHAT:-}" ] && echo "BOT_AWAIT_CHAT=$BOT_AWAIT_CHAT"
+    [ -n "${BOT_RETRIED:-}" ] && echo "BOT_RETRIED=$BOT_RETRIED"
+    [ -n "${BOT_BOUNCE_AT:-}" ] && echo "BOT_BOUNCES=${BOT_BOUNCES:-0}" && echo "BOT_BOUNCE_AT=$BOT_BOUNCE_AT"
     ;;
 esac
 exit "$_br_rc"

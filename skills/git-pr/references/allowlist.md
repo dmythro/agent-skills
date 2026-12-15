@@ -142,7 +142,7 @@ The bot review loop runs `scripts/bot-review.sh` (`references/bot-review-loop.md
 
 - **`<path-to-skill>` is where the `git-pr` skill is installed**, spelled exactly as the agent invokes the script: e.g. `/Users/me/.agents/skills/git-pr` for an install under `~/.agents/skills/`, or the agent's own skills folder (`/Users/me/.claude/skills/git-pr`). Another spelling of the same path -- a `~`, a symlink, a relative path -- does not match.
 - **Two commands write**: `tick` may post the round's one re-request, and `rerequest` posts one -- a Copilot reviewer request, or a `@coderabbitai review` / `@coderabbitai full review` comment. Neither merges or closes the PR, and every other command only reads. To keep the writes manual, allow the read-only commands one by one instead: `Bash(bash <path-to-skill>/scripts/bot-review.sh coderabbit status:*)`, the same for `wait`, `check`, `requested`, `bucket` and `sleep-until`, for each bot, plus `copilot fail-diag`.
-- Pass the bounce count as `--bounces N`: a `BOT_BOUNCES=` prefix puts an assignment first, which no pattern matches.
+- Pass the bounce state as `--bounces N --bounce-at EPOCH`: a `BOT_BOUNCES=` prefix puts an assignment first, which no pattern matches.
 
 ---
 

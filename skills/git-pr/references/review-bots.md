@@ -59,22 +59,23 @@ Then the first match wins:
 |---|---|
 | A clean notice names HEAD | `0` |
 | Every thread of the newest review that opened bot threads was resolved by the bot, its answer the newest comment, and HEAD's check shows no completed or running review | `7` |
-| The check says rate limited | `BOT_HEAD_LIMITED=full`; `6` with `BOT_WAIT_UNTIL` until the deadline (`bot-review-limits.md`, Waiting Out a Bounce), then `3`: post a fresh full-review trigger |
+| The check says rate limited | `BOT_HEAD_LIMITED=full` and the bounce state (`BOT_BOUNCES`, `BOT_BOUNCE_AT`); `6` with `BOT_WAIT_UNTIL` until the deadline (`bot-review-limits.md`, Waiting Out a Bounce), then `3`: post a fresh full-review trigger |
 | The check says skipped | `5` |
 | The check says reviewed | `0` |
+| The check says running | `3` |
 | A dated ack newer than the newest quota notice | `0` |
 | A quota window still open | `6` with `BOT_WAIT_UNTIL` |
 | Anything else | `3`: "already in flight" when `requested` says so, else "not requested" |
 
 - **`7` beats a skipped or rate-limited check** -- the review it saves is the one not to request -- and loses to a completed or running review of HEAD. The round comes from the threads, not the newest review: a later review with only body-only findings opens no thread, and keying on it found nothing and sent a closed round on to a re-request. Commits newer than the answers keep it `7` (without auto-review they would never get a PR round anyway); the message names them for the local CLI lane.
 - **"Reviewed" and the dated ack outrank the quota timer**: an open window cannot un-review a sha already stamped as reviewed. Checked the other way, an hour-long window opened before the review would report rate-limited for an hour on a clean HEAD.
-- **`Review in progress` matches neither verdict** and falls through to the pending path, where `requested` reports the round in flight -- so no `tick` triggers over a running review.
+- **A running review outranks the dated ack and the quota timer**: the summary comment it rewrites can still carry the last round's clean text, dated after the push. `requested` reports it in flight too, so no `tick` triggers over it. A running or completed review also clears the bounce state.
 
 ### `requested` and `tick`
 
 `requested` exits `0` a review is in flight, `1` none is, `2` a lookup failed. It reads REST `requested_reviewers` (Copilot as `Copilot`); CodeRabbit is comment-triggered and never listed there, so its evidence is HEAD's check reading `Review in progress` (a check run not yet `completed`, or a `pending` status) -- without it a tick during a running review would post a redundant trigger. Either signal reporting a review in flight wins; "none" needs every lookup to answer.
 
-`tick` returns `5` off GitHub, else runs `status` and returns any outcome (`0`, `2`, `6`, `7`) as is. On `4` it cools down 5 minutes so the fault clears, then re-requests only if `requested` exits `1` (a request that appeared meanwhile -- a human, draft to ready -- is never doubled; on `2` it requests nothing and returns `3`), and returns `4` so the loop counts consecutive failures; the next tick polls the retry. On `3` it re-requests only when `requested` exits `1` and no answer is due (`BOT_AWAIT_CHAT`: the answers may make the review unnecessary) -- a full review after a refused round -- then polls `status` every 30 s for 5 minutes; still pending is `3`, safe to re-run. A re-request that errors is `5` (the bot is not enabled, or the command is wrong). One re-request and one bounded poll at most, no internal retry loop: a call stays well under the 10-minute Bash cap, and the agent's loop owns retries and escalation.
+`tick` returns `5` off GitHub, else runs `status` and returns any outcome (`0`, `2`, `6`, `7`) as is. On `4` it cools down 5 minutes so the fault clears, then re-requests only if `requested` exits `1` (a request that appeared meanwhile -- a human, draft to ready -- is never doubled; on `2` it requests nothing and returns `3`), and returns `4` with `BOT_RETRIED=1` so the loop counts consecutive retries; the next tick polls the retry. A failure first seen while it polls returns `4` without it: nothing was requested, and the retry is the loop's next request, under its approval gate. On `3` it re-requests only when `requested` exits `1` and no answer is due (`BOT_AWAIT_CHAT`: the answers may make the review unnecessary) -- a full review after a refused round -- then polls `status` every 30 s for 5 minutes; still pending is `3`, safe to re-run. A re-request that errors is `5` (the bot is not enabled, or the command is wrong). One re-request and one bounded poll at most, no internal retry loop: a call stays well under the 10-minute Bash cap, and the agent's loop owns retries and escalation.
 
 ## Preconditions
 
