@@ -57,7 +57,7 @@ await $`cat ${filename}`                // Safe: properly quoted
 const files = ['a.txt', 'b.txt', 'c.txt']
 await $`cat ${files}`                   // Arrays are expanded with proper escaping
 
-// Raw insertion (NOT escaped — use for building command parts). There is no $.raw()
+// Raw insertion (NOT escaped -- use for building command parts). There is no $.raw()
 const flags = '-l -a'
 await $`ls ${{ raw: flags }}`           // careful: the string is parsed as shell syntax
 
@@ -68,10 +68,10 @@ $.escape('$(rm -rf /)')                 // '"\$(rm -rf /)"' -- always a string a
 ### Modifiers
 
 ```typescript
-// Quiet mode — suppress stdout printing
+// Quiet mode -- suppress stdout printing
 await $`npm install`.quiet()
 
-// No-throw — don't throw on non-zero exit code
+// No-throw -- don't throw on non-zero exit code
 const result = await $`may-fail`.nothrow()
 if (result.exitCode !== 0) { /* handle */ }
 
