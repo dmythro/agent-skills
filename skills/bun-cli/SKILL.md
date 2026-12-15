@@ -14,10 +14,10 @@ description: >-
 
 **Bun's command line: package manager, script runner, test runner, bundler, type checker (v1.4.3+) and formatter (v1.4.4+) in one binary.** Bun runs TypeScript natively -- `bun file.ts`, no compile step, no `tsc` or `ts-node`. This file holds the rules and the everyday commands; the table at the end names the reference for each topic.
 
-**Verified against Bun v1.4.4** (2026-10-22). Features are tagged with the version that
-introduced them (`v1.4+`, `v1.4.1+`, `v1.4.2+`, `v1.4.3+`, `v1.4.4+`). Where a release changed
-existing behavior, both behaviors are stated so this skill stays correct on older projects --
-run `bun --version` before relying on a version-tagged item.
+**Verified against Bun v1.4.5** (2026-11-19). Features are tagged with the version that
+introduced them (`v1.4+`, `v1.4.1+`, `v1.4.2+`, `v1.4.3+`, `v1.4.4+`, `v1.4.5+`). Where a
+release changed existing behavior, both behaviors are stated so this skill stays correct on
+older projects -- run `bun --version` before relying on a version-tagged item.
 
 ## Version Guide: What Each 1.4.x Release Changes
 
@@ -28,6 +28,7 @@ run `bun --version` before relying on a version-tagged item.
 | **1.4.2** (2026-09-05) | Nothing (bugfix release) | -- | You are on 1.4.1, or `bun install` panics with `range end index out of range` |
 | **1.4.3** (2026-10-10) | `bun check` / `--check`, `--bytecode-order`, `--compile-jit-policy`, `[hash9]`-`[hash13]` | Installs cache only what they place (an `--offline` cache needs a full warm-up install), `--disallow-code-generation-from-strings` enforced, `Bun.build({ tsconfig })` honored, `--coverage-reporter` implies `--coverage` | You want type checking without `tsc`, or large `--splitting` builds fail with `Multiple files share the same output path` |
 | **1.4.4** (2026-10-22) | `bun fmt`, `bun pm fetch`, `bun pm cache pack` / `unpack` / `prune`, `bun publish --recursive`, `packageExtensions`, `link:./path`, `--libc`, `bun check --no-script`, Yarn Berry lockfile migration | Unknown package-manager flags exit 1 and npm/Yarn/pnpm flags are translated, pnpm-style peer resolution, stricter coverage counts, the hoisted linker removes dependencies dropped from `package.json` | You want a built-in formatter, a Berry migration, `bun install` retries that survive registry blips, or the fixes for 133 closed `bun install` issues -- run CI once to catch flag errors and `coverageThreshold` drops |
+| **1.4.5** (2026-11-19) | Nothing (security release; every `--help` matches 1.4.4) | Installs refuse a private registry's root (`--cafile`, bunfig `cafile`, `NODE_EXTRA_CA_CERTS`) whose extensions forbid the chain: `INVALID_PURPOSE downloading package manifest` (`references/install-and-lockfile.md`) | Always: it fixes TLS, DNS, and HTTP/3 vulnerabilities -- run one install against a private-CA registry first |
 
 **Default to the newest patch.** Each patch fixes regressions from the ones before it (listed per
 release in `references/migration-1.4.md`, `references/migration-1.4.3.md`, and `references/migration-1.4.4.md`), so
@@ -54,7 +55,7 @@ upgrade can force.
 7. **Dependencies' lifecycle scripts run only for `trustedDependencies`**, and Bun's default list covers npm-registry packages only (v1.3.5+). Trusting one is a write: ask first (`references/install-and-lockfile.md`, Lifecycle Scripts).
 8. **CI installs with `bun install --frozen-lockfile`.** Before committing a `bun.lock`, check that no CI job pins Bun 1.3: it reads only `lockfileVersion` 0 and 1, and a lockfile 1.4 creates is `2`, or `3` with nested or version-scoped overrides (`references/install-and-lockfile.md`, Lockfile). `bunfig.toml` is strict TOML since 1.4: `linker = "isolated"`, quoted (`references/configuration.md`).
 9. **The linker follows the lockfile, not the Bun version**: isolated only when `configVersion = 1` and the project uses workspaces. The global virtual store is off by default and ignored under `hoisted` (`references/workspaces-and-layout.md`).
-10. **Package manager commands reject unknown flags (v1.4.4+)**, typos included, and translate npm/Yarn/pnpm ones (`--save-dev`); a CI line that 1.4.3 silently ignored can now exit 1 (`references/install-and-lockfile.md`, Other Package Managers' Flags).
+10. **Package manager commands reject unknown flags (v1.4.4+)**, typos included, and translate npm/Yarn/pnpm ones (`--save-dev`); a CI line that 1.4.3 silently ignored can now exit 1 (`references/install-and-lockfile.md`, Other Package Managers' Flags). `bun build`, `bun test`, and `bun <file>` still ignore an unknown flag without a word (1.4.4, 1.4.5): check `--help` before trusting one.
 
 ## Everyday Commands
 

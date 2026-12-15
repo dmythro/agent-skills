@@ -72,8 +72,6 @@ browser builds get `<link rel="modulepreload">` for every chunk an entry or `imp
 | `--conditions name` | Custom export conditions (repeatable) |
 | `--main-fields f1,f2` | Override package.json main field resolution |
 | `--extension-order .ts,.js` | Override module resolution extension order |
-| `--resolve=bun` | Use Bun's module resolution |
-| `--resolve=node` | Use Node.js module resolution |
 
 ### Naming and Paths
 
@@ -124,8 +122,6 @@ Default: `[dir]/[name].[ext]` for entries, `./chunk-[hash].[ext]` for chunks, an
 |---|---|
 | `--drop name` | Remove function calls (e.g., `--drop console` removes console.*) |
 | `--ignore-dce-annotations` | Ignore `/* @__PURE__ */` and `sideEffects` |
-| `--tree-shaking` | Enable/disable tree shaking (default: true for production) |
-| `--manifest` | Generate build manifest file |
 | `--metafile [path]` | Bundle metadata in esbuild's format -- works with esbuild's analyzer (v1.3.6+). With `--splitting`, each split `import()` in `inputs` carries `entryPoint`, the `inputs` key of the file it loads, and `outputs[...].bytes` is accurate (v1.4.3+) |
 | `--metafile-md [path]` | Module graph as a Markdown report, for reading or an LLM: summary, largest inputs, per-entry breakdown, dependency chains (v1.3.8+) |
 | `--server-components` | Experimental React Server Components support; gone from `bun build --help` in v1.4.4 but still accepted |

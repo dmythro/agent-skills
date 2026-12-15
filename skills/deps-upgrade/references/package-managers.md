@@ -67,7 +67,7 @@ bun install --save-text-lockfile --frozen-lockfile --lockfile-only   # writes bu
 
 | Manager | Command | Machine-readable |
 |---------|---------|------------------|
-| bun     | `bun outdated` | **No** (through 1.3.x). `--json` is accepted and silently ignored; the table prints regardless |
+| bun     | `bun outdated` | **No**. `--json` exits 1 on Bun 1.4.4 and 1.4.5 (`bun outdated has no --json flag.`); 1.3.x accepted and ignored it and printed the table |
 | npm     | `npm outdated --json` | Yes. Add `--all` for transitive, `--long` for extra fields |
 | pnpm    | `pnpm outdated --format json` | Yes. `--long` adds the repo link, `--compatible` limits to in-range, `-r` for workspaces |
 | yarn    | none | Berry dropped `yarn outdated`; there is no replacement |
@@ -101,7 +101,7 @@ Bun's table carries the same three columns as `Current | Update | Latest`.
 | pnpm    | `pnpm view <pkg> <field...>` (npm-compatible) |
 | yarn    | `yarn npm info <pkg> -f <fields> --json` |
 
-**`bun info` requires a `package.json` in the working directory** and fails with `error: Bun could not find a package.json file to install from` otherwise -- including for plain registry reads. Inside a project this never comes up, so `bun info` is the default there; `npm view` is for ad-hoc lookups from an arbitrary directory.
+**`bun info` reads the registry from any directory on Bun 1.4.4 and 1.4.5.** Bun 1.3.14 required a `package.json` in the working directory and failed with `error: Bun could not find a package.json file to install from` otherwise, even for plain registry reads; there, use `npm view` for a lookup outside a project.
 
 Two further `bun info` behaviors, before scripting it: a missing property is an error, not empty output (the `deprecated` case: `SKILL.md`, Phase 1), and a range resolves to one version, not the list (`release-notes.md`, Step 1).
 
