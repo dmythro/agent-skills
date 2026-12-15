@@ -9,12 +9,10 @@ Run `bun --version` first. On 1.3.x the pre-1.4 behavior still holds.
 
 ## Most Likely to Bite
 
-1. **`bun.lock` is `lockfileVersion: 2`**, and **`3`** when the project uses nested or
-   version-scoped overrides. **Bun 1.3 cannot read version 3.** Check any CI job or teammate
-   pinned to an older Bun before committing one. Version 2 adds two parse-time checks: an npm
-   package resolved to a tarball outside the configured registry must carry an integrity hash,
-   and git dependency entries are validated against path traversal. Lockfiles written as v0/v1
-   keep loading without those checks; `bun install` migrates them.
+1. **A `bun.lock` that 1.4 creates is `lockfileVersion: 2`**, and **`3`** when the project uses
+   nested or version-scoped overrides. **Bun 1.3 reads neither** -- only 0 and 1. Check any CI
+   job or teammate pinned to 1.3 before committing one. An existing v1 lockfile stays v1 under
+   1.4 until such an override appears (`install-and-lockfile.md`, Lockfile).
 2. **`bunfig.toml` is strict TOML** and throws `SyntaxError` at startup on unquoted string
    values, missing newlines between key/value pairs, and integers past
    `Number.MAX_SAFE_INTEGER`. `linker = isolated` must become `linker = "isolated"`.

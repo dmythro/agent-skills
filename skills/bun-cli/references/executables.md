@@ -88,15 +88,24 @@ await renderFirstScreen()
 Bun.unsafe.setJITPolicy(1)   // a finite number >= 1; RangeError below 1
 ```
 
-### Embedding Assets (v1.4+)
+### Embedding Assets
 
-`--asset` embeds a file or a whole directory into the executable with original filenames, so
-`path.join(import.meta.dir, ...)` resolves the same as on disk.
+A file the code reads by path is not in the executable unless the build embeds it -- `Bun.file()`
+finds nothing at `import.meta.dir` (`/$bunfs/root`) otherwise. `--asset` (v1.4+) embeds a file or
+a whole directory with original filenames, so `path.join(import.meta.dir, ...)` resolves the same
+as on disk.
 
 ```bash
 bun build ./build/index.js --compile \
   --asset ./build/client --asset ./build/prerendered \
   --outfile server
+```
+
+For one file, import it: `with { type: 'file' }` embeds it and yields its `/$bunfs/` path.
+
+```typescript
+import dataPath from './data.json' with { type: 'file' }
+const data = await Bun.file(dataPath).json()
 ```
 
 `node:fs` treats `/$bunfs/` as a real directory tree -- `existsSync`, `statSync`, `lstatSync`,
@@ -134,17 +143,6 @@ bun build --compile --target=browser ./app.tsx --outfile ./dist/app.html
 ```
 
 Produces a single HTML file with all JS/CSS inlined -- useful for distributing single-file web apps. As of v1.3.13, file-loader assets (images, fonts) are also inlined as data URIs, so the output is truly self-contained.
-
-### Embedding Assets
-
-Files can be embedded in the executable:
-```typescript
-// In your code
-const file = Bun.file(import.meta.dir + '/data.json')
-const data = await file.json()
-```
-
-Use `--public-path` to include asset files alongside the executable.
 
 ## Bytecode
 

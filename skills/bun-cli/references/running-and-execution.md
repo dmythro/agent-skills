@@ -48,12 +48,16 @@ bun run [flags] <script|file> [args...]
 
 ### Script Resolution Order
 
-`bun run dev` and `bun dev` both work; the short form needs a name no Bun command uses. When you
-run `bun <name>`:
-1. package.json `"scripts"` field
-2. `node_modules/.bin/` binaries
-3. File on disk (with TypeScript/JavaScript extensions)
-4. `bunfig.toml` aliases
+`bun run dev` and `bun dev` both work; the short form needs a name no Bun command uses.
+`bun run <name>` tries, in order:
+1. package.json `"scripts"`
+2. A source file, extension optional (`bun run src/main` finds `src/main.ts`)
+3. `node_modules/.bin/` binaries
+4. System commands on `PATH` (`bun run` only)
+
+Without `run`, a name with a JS/TS extension is the file even when a script has the same name:
+`bun foo.ts` runs the file, `bun run foo.ts` the script. A path starting with `./` or `/` is
+always the file.
 
 ### Watch vs Hot
 
@@ -102,7 +106,7 @@ All flags available when running files directly:
 | `--smol` | Reduce memory usage |
 | `--env-file path` | Load env file |
 | `--preload module` | Preload modules before execution |
-| `--inspect` | Enable debugger (WebSocket; connect via Chrome DevTools) |
+| `--inspect` | Enable debugger (WebKit Inspector Protocol, not Chrome DevTools): open the printed `debug.bun.sh` URL, or use the Bun VS Code extension |
 | `--inspect-wait` | Wait for debugger before execution |
 | `--inspect-brk` | Break on first line |
 | `--cpu-prof` | CPU profiling |
