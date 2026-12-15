@@ -1,20 +1,13 @@
 ---
 name: bun-api
 description: >-
-  Bun runtime API reference for TypeScript scripts. Covers Bun.serve() HTTP/HTTP/2 server
-  with routes and WebSockets, fetch() transport options, proxies and Bun.FetchSession
-  connection pools, Bun.ModuleGraph multi-instance apps, Bun.file(), Bun.write(),
-  Bun.$() shell, Bun.spawn(), Bun.Glob, Bun.env, bun:sqlite, Bun.sql() for PostgreSQL/MySQL
-  via DATABASE_URL, Bun.s3 for S3-compatible storage, Bun.redis for Redis/Valkey,
-  Bun.Archive for tarballs, Bun.Image image processing, Bun.WebView headless browser
-  automation, Bun.cron scheduling, Bun.secrets OS credential storage, Bun.Terminal PTYs,
-  JSONC/JSON5/JSONL/XML/TOML/YAML/markdown parsers,
-  Bun.hash, Bun.password, compression, and scripting utilities. Use when writing scripts,
-  automating tasks, querying databases, working with S3 storage, Redis caching, processing
-  images, automating a headless browser, parsing markdown/JSON variants, or doing file
-  processing in a Bun project. Signals: bun.lock, bunfig.toml,
-  DATABASE_URL, REDIS_URL, AWS_ACCESS_KEY_ID, Bun.$ usage
-  Not for bun CLI commands (bun-cli skill), non-Bun runtimes, or ORM CLI tooling
+  Bun runtime APIs for TypeScript code and scripts: Bun.serve,
+  Bun.file/write, the Bun.$ shell, spawn, SQL (Bun.sql, bun:sqlite), S3,
+  Redis, image processing, a headless browser, cron, secrets, parsers and
+  hashing. Use when writing or reviewing code that runs on Bun -- scripts,
+  servers, database or storage access, file processing -- in a project with
+  bun.lock or bunfig.toml. Not for bun CLI commands (bun-cli), non-Bun
+  runtimes or ORM tooling
 ---
 
 # Bun Runtime API

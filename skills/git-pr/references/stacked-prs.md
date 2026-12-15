@@ -1,6 +1,6 @@
 # Stacked PRs
 
-**A stacked PR targets another PR's branch instead of the default branch** (`main <- parent <- child`). Opening one is easy. Merging is where it goes wrong, and in two ways that cost real money or work: the child PR gets **closed** instead of moving to `main`, and every merge into the default branch starts whatever runs on a push to it (deploys, releases, publishing), so a stack merged one PR at a time runs those pipelines once per PR. **Never merge a PR in a stack without asking the user which way** (SKILL.md, Critical Rule 11).
+**A stacked PR targets another PR's branch instead of the default branch** (`main <- parent <- child`). Opening one is easy. Merging is where it goes wrong, and in two ways that cost real money or work: the child PR gets **closed** instead of moving to `main`, and every merge into the default branch starts whatever runs on a push to it (deploys, releases, publishing), so a stack merged one PR at a time runs those pipelines once per PR. **Never merge a PR in a stack without asking the user which way** (SKILL.md, Critical Rule 9).
 
 GitHub only. Commands checked against `gh` v2.103.2 `--help` (2026-10-27); v2.103.3, the skill's pin, changes none of them.
 
@@ -10,7 +10,7 @@ GitHub only. Commands checked against `gh` v2.103.2 `--help` (2026-10-27); v2.10
 gh pr create --base {parent_branch} --title "feat: ..." --body "Stacked on #{parent}. ..."
 ```
 
-- **CodeRabbit skips the child by default.** Auto-review fires only on PRs based on the default branch (plus `auto_review.base_branches` patterns), so the child's `CodeRabbit` status reads `Review skipped: reviews are disabled for this base branch`, behind a green check (`bot_status` exit `5`). An explicit `@coderabbitai review` comment still runs a full review on it (observed 2026-08-27). Post it when it is the child's turn in the bucket, since it spends a PR review like any other. To review stacks automatically instead, add `base_branches: [".*"]` under `auto_review` in `.coderabbit.yaml`.
+- **CodeRabbit skips the child by default.** Auto-review fires only on PRs based on the default branch (plus `auto_review.base_branches` patterns), so the child's `CodeRabbit` status reads `Review skipped: reviews are disabled for this base branch`, behind a green check (`bot-review.sh coderabbit status` exit `5`). An explicit `@coderabbitai review` comment still runs a full review on it (observed 2026-08-27). Post it when it is the child's turn in the bucket, since it spends a PR review like any other. To review stacks automatically instead, add `base_branches: [".*"]` under `auto_review` in `.coderabbit.yaml`.
 - **Name the parent in the child's body.** The base branch is the only other link, and it changes when the stack is merged.
 
 ## Before Every Merge: Detect the Stack

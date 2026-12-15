@@ -1,18 +1,13 @@
 ---
 name: git-project
 description: >-
-  GitHub Projects (v2) setup and management via gh CLI + GraphQL: organize a
-  repo's issues into epics with native sub-issues, drive a board Status flow
-  (Todo -> In Progress -> Done), set Project Priority, classify with native
-  issue Types (Task/Bug/Feature) instead of labels, scope work with milestones
-  (incl. resolving "current milestone"), and maintain an Epic + Upcoming
-  roadmap. Use when setting up or managing a GitHub Project/roadmap, creating
-  an epic with issues, adding or moving issues between epics, picking up or
-  closing work on the board, (re)prioritizing, setting issue types, creating
-  or closing milestones, enabling project workflows, granting a teammate the
-  access to work the board (repo Triage + project Write), or configuring gh
-  project read-only allowlists. Not for PR workflows (git-pr), CI/CD status
-  (git-ci), or commit messages (git-commit)
+  GitHub Projects (v2) through gh and GraphQL: epics with native sub-issues,
+  the board's Status flow, Priority, native issue Types, milestones and an
+  Epic + Upcoming roadmap. Use when setting up or managing a project board
+  or roadmap, creating issues or moving them between epics, picking up or
+  closing work, prioritizing, setting types or milestones, granting a
+  teammate board access, or configuring its allowlists. Not for PRs (git-
+  pr), CI (git-ci) or commit messages (git-commit)
 ---
 
 # GitHub Project Management

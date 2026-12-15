@@ -1,16 +1,12 @@
 ---
 name: coderabbit
 description: >-
-  CodeRabbit CLI local code reviews and .coderabbit.yaml configuration.
-  Run AI reviews on uncommitted/committed changes before pushing or opening
-  a PR, parse --agent findings, iterate fix-and-verify loops within hourly
-  rate limits, and tune repo config for low-noise high-signal reviews. Also
-  drives cloud Coding Agent tasks from the CLI (coderabbit code). Use when
-  reviewing local changes pre-push/pre-PR, installing or driving the
-  coderabbit/cr CLI, starting or following a CodeRabbit cloud task, creating
-  or tuning .coderabbit.yaml, or reducing CodeRabbit review noise. Not for
-  PR-side review loops and thread handling (git-pr), commits (git-commit),
-  or CI status (git-ci)
+  CodeRabbit CLI local reviews, .coderabbit.yaml tuning, and cloud tasks
+  (coderabbit code). Use when reviewing local changes before a push or PR,
+  installing or driving the coderabbit/cr CLI, iterating fix-and-verify
+  within its hourly limits, starting or following a cloud task, or reducing
+  review noise. Not for PR-side review rounds and threads (git-pr), commits
+  (git-commit) or CI status (git-ci)
 ---
 
 # CodeRabbit CLI and Configuration
@@ -157,7 +153,7 @@ Two consequences. **A heavy review week throttles the next one** -- the binding 
 
 Past the included limit, the [usage-based add-on](https://docs.coderabbit.ai/management/usage-based-addon) decides what happens, and its admin-set mode decides which: `Automatic` keeps reviewing and bills the overage, `On demand` pauses until a seat-holder authorizes each review, `Off` stops until the included allowance resets. Only `Automatic` is a release valve (plus the initial trial's free overage, above) -- and fair-usage spacing is a separate mechanism layered on top. The default monthly spending cap is **Unlimited** until an admin sets one.
 
-**Which plan row applies is something you must be told -- but the LIVE allowance is readable in two places:** the "Run configuration" block inside each posted review names the plan and the current reviews-per-hour figure (read it off the most recent review before planning a loop), and `@coderabbitai rate limit` reports the remaining allowance plus next availability on demand, without spending one. A person can also read the web Review Usage dashboard, which shows the adaptive limit CodeRabbit last observed for each developer. The rest is silent about the plan: `coderabbit usage` reports a repository's included allowance and the billing period, but not the tier, and the PR-side API never mentions one. Declare it in the **Code Review Policy** (`git-pr` skill) -- `CodeRabbit plan: team until 2026-10-20, then essentials` -- in the repo's AGENTS.md/CLAUDE.md, or globally for every repo. It decides real behaviour: how many PRs can be non-draft at once, how many rounds to budget, and how much iteration belongs in the CLI lane instead. Re-plan when a trial lapses; a queue tuned for 10 reviews/hour stalls at 5. Undeclared, take the floor from observed behaviour (`bot_bucket`) rather than assuming the best case.
+**Which plan row applies is something you must be told -- but the LIVE allowance is readable in two places:** the "Run configuration" block inside each posted review names the plan and the current reviews-per-hour figure (read it off the most recent review before planning a loop), and `@coderabbitai rate limit` reports the remaining allowance plus next availability on demand, without spending one. A person can also read the web Review Usage dashboard, which shows the adaptive limit CodeRabbit last observed for each developer. The rest is silent about the plan: `coderabbit usage` reports a repository's included allowance and the billing period, but not the tier, and the PR-side API never mentions one. Declare it in the **Code Review Policy** (`git-pr` skill) -- `CodeRabbit plan: team until 2026-10-20, then essentials` -- in the repo's AGENTS.md/CLAUDE.md, or globally for every repo. It decides real behaviour: how many PRs can be non-draft at once, how many rounds to budget, and how much iteration belongs in the CLI lane instead. Re-plan when a trial lapses; a queue tuned for 10 reviews/hour stalls at 5. Undeclared, take the floor from observed behaviour (`bot-review.sh coderabbit bucket`, `git-pr` skill) rather than assuming the best case.
 
 ### Where a Bounce Shows Up
 
@@ -167,7 +163,7 @@ Past the included limit, the [usage-based add-on](https://docs.coderabbit.ai/man
 |------|--------------------------|----------|
 | CLI (`--agent`) | Exit `1` with zero findings -- identical to a failure by exit status, and "no findings" reads as clean | `{"type":"error","errorType":"rate_limit",...,"metadata":{"waitTime":"7 minutes"}}` -- branch on `errorType`, never on the findings count |
 | CLI (default output) | The run ends with a limit message and no findings | Read the message; do not treat the empty result as a passing review |
-| PR-side | Often **nothing at all** -- no review, no threads, no comment -- plus a `CodeRabbit` check that does not fail: a `neutral` check run (bucket `skipping`), or on repos still on the legacy commit status, a green `success` | The check's verdict reads `Review rate limited`: the first line of the check run's `output.summary`, or the status `description`. `gh pr checks` shows the status `description` but none for a check run, so read the verdict with `bot_check` (`git-pr` skill). `Review completed` is the reviewed case, and a check still running means wait rather than trigger |
+| PR-side | Often **nothing at all** -- no review, no threads, no comment -- plus a `CodeRabbit` check that does not fail: a `neutral` check run (bucket `skipping`), or on repos still on the legacy commit status, a green `success` | The check's verdict reads `Review rate limited`: the first line of the check run's `output.summary`, or the status `description`. `gh pr checks` shows the status `description` but none for a check run, so read the verdict with `bot-review.sh coderabbit check` (`git-pr` skill). `Review completed` is the reviewed case, and a check still running means wait rather than trigger |
 
 The PR-side row is the one that misleads most: the checks list shows a CodeRabbit check that did not fail, between passing CI jobs, so the PR reads as reviewed when the code was never looked at. Since CodeRabbit moved its verdict to a check run (`reviews.review_progress`, the default), a refused round at least shows as `neutral` / `skipping` rather than a green tick, but `gh pr checks` puts a skipped review in the same bucket and shows no verdict for either. The [docs](https://docs.coderabbit.ai/management/rate-limits) say a rate-limited push also posts a rate-limit comment and call it the authoritative signal. Observed, that notice is usually an edit to the existing summary comment, and a later walkthrough edit can remove it, so the check's `description` remains the durable read. PR-side handling (windows, re-triggers, the loop) lives in the `git-pr` skill.
 
@@ -179,7 +175,7 @@ The PR-side row is the one that misleads most: the checks list shows a CodeRabbi
 | CI logs behind the check | Nothing: CodeRabbit runs no Actions workflow. Its check run's summary is a step table with a link to the web app, and the legacy commit status has a `null` `target_url`. Log-diagnosable hard limits are a Copilot thing |
 | The quota notice on the PR | A per-PR **estimate** that the next summary-comment edit can delete -- two PRs of one developer quoted 48 and 10 minutes 104 seconds apart, while a third PR's review completed 8 minutes later |
 
-What *does* answer it: a `@coderabbitai rate limit` comment (remaining allowance + next availability, no review consumed), and the newest `Review completed` across **all** your open PRs, since the bucket is per developer (`bot_bucket` in `git-pr`'s `references/bot-review-loop.md`). If a sibling PR was reviewed after your bounce, the bucket is open now.
+What *does* answer it: a `@coderabbitai rate limit` comment (remaining allowance + next availability, no review consumed), and the newest `Review completed` across **all** your open PRs, since the bucket is per developer (`bot-review.sh coderabbit bucket`, `git-pr`'s `references/bot-review-limits.md`, Waiting Out a Bounce). If a sibling PR was reviewed after your bounce, the bucket is open now.
 
 ## Configuration
 

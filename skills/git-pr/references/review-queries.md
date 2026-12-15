@@ -60,6 +60,58 @@ glab api projects/{project_id}/merge_requests/{iid}/approvals | jq '{approved:.a
 glab api projects/{project_id}/merge_requests/{iid}/approval_rules | jq '[.[] | {name:.name,approvals_required:.approvals_required,approvers:[.eligible_approvers[]?.username]}]'
 ```
 
+## PR/MR Basics
+
+### Summary
+
+**GitHub** (omit `{number}` for the current branch):
+```bash
+gh pr view {number} --json number,title,state,isDraft,reviewDecision,mergeable,baseRefName,headRefName
+```
+
+**GitLab** (omit `{iid}` for the current branch):
+```bash
+glab mr view {iid} -F json | jq '{iid:.iid,title:.title,state:.state,draft:.draft,merge_status:.merge_status,target:.target_branch,source:.source_branch}'
+```
+
+### Files Changed and File Stats
+
+**GitHub:**
+```bash
+gh pr diff --name-only
+gh pr view --json files
+```
+
+**GitLab:**
+```bash
+glab mr diff
+glab api projects/{project_id}/merge_requests/{iid}/changes | jq '[.changes[] | {path:.new_path,added:.diff | split("\n") | map(select(startswith("+"))) | length,removed:.diff | split("\n") | map(select(startswith("-"))) | length}]'
+```
+
+### Open PRs/MRs
+
+**GitHub:**
+```bash
+gh pr list --json number,title,author,reviewDecision,updatedAt
+```
+
+**GitLab:**
+```bash
+glab mr list -F json | jq '[.[] | {iid:.iid,title:.title,author:.author.username,updated:.updated_at}]'
+```
+
+### Commits
+
+**GitHub:**
+```bash
+gh pr view --json commits
+```
+
+**GitLab:**
+```bash
+glab api projects/{project_id}/merge_requests/{iid}/commits | jq '[.[] | {sha:.short_id,title:.title}]'
+```
+
 ## PR/MR Metadata
 
 ### Labels and Milestones
