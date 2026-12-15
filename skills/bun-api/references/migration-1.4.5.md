@@ -27,8 +27,9 @@ HTTP/1.1, TLS, DNS, and Zstandard: `Bun.serve`, `fetch`, `Bun.connect`, `Bun.dns
    A self-signed certificate pinned as `ca` still works with no extended key usage or with
    `serverAuth` (the `dotnet dev-certs` shape); one limited to `clientAuth` fails with
    `INVALID_PURPOSE`. Bun's bundled roots are unaffected (release notes). Reissue the private root
-   with `basicConstraints=critical,CA:TRUE` and `keyUsage=critical,keyCertSign,cRLSign` rather than
-   turning verification off.
+   with `basicConstraints=critical,CA:TRUE` and `keyUsage=critical,keyCertSign,cRLSign`, with no
+   `clientAuth`-only extended key usage or unknown critical extension, rather than turning
+   verification off.
 2. **An expired certificate from an unknown issuer reports `CERT_HAS_EXPIRED`**, in `tls.connect`
    and `fetch`, as Node does. 1.4.4 reported `UNABLE_TO_VERIFY_LEAF_SIGNATURE` when the server
    sent the expired leaf alone; an unexpired leaf from an unknown issuer still reports that. Code

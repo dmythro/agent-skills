@@ -73,12 +73,12 @@ gh run view {run_id} --log
 **gh < 2.106 truncates logs silently:** `--log` and `--log-failed` stop printing a step's log at its first line over 64 KiB (minified bundles, long JSON) and still exit `0`, so the error after that line never shows. Upgrade, or read the job's raw log, manual approval, through a filter, since it carries whatever escape sequences the job printed:
 
 ```bash
-gh api repos/{owner}/{repo}/actions/jobs/{job_id}/logs --allow-escape-sequences | perl -CS -pe 's/\e\[[0-9;?]*[ -\/]*[@-~]//g; s/[\e\x{80}-\x{9f}]//g'
+set -o pipefail; gh api repos/{owner}/{repo}/actions/jobs/{job_id}/logs --allow-escape-sequences | perl -CS -pe 's/\e\[[0-9;?]*[ -\/]*[@-~]//g; s/[\x{00}-\x{08}\x{0b}-\x{1f}\x{7f}-\x{9f}]//g'
 ```
 
-From gh 2.97 `gh api` refuses such a log without `--allow-escape-sequences`; before 2.97 the flag does not exist, so drop it there and keep the filter.
+From gh 2.97 `gh api` refuses such a log without `--allow-escape-sequences`; before 2.97 the flag does not exist, so drop it there and keep the filter. It drops every control character but tab and newline, so a log cannot redraw what you read; `pipefail` keeps a failed fetch from reading as an empty log.
 
-**The agent hint (gh >= 2.105).** When gh detects an agent (`CLAUDECODE`, `AI_AGENT` and similar variables) and the account is in the GitHub Event Streams preview (gh >= 2.106.1; v2.105.0 and v2.106.0 show it to every agent on `github.com`), `gh run view` on an unfinished run of a PR prints a multi-line `hint:` block on stderr suggesting `gh event listen --resource <pr-url> --event com.github.pull_request.check_suite.status.changed.v1`. stdout, `--json` output and the exit status are unchanged; no setting turns it off. That listener exits on the first completed check suite (`--timeout 30m` exits `8` instead), so re-read `gh pr checks` after each event. It creates or reuses a 24-hour subscription -- a write, so it stays out of the allowlist.
+**The agent hint (gh >= 2.105).** When gh detects an agent (`CLAUDECODE`, `AI_AGENT` and similar variables) and the account is in the GitHub Event Streams preview (gh >= 2.106.1; v2.105.0 and v2.106.0 show it to every agent on `github.com`), `gh run view` on an unfinished run of a PR prints a multi-line `hint:` block on stderr suggesting `gh event listen --resource <pr-url> --event com.github.pull_request.check_suite.status.changed.v1`. stdout, `--json` output and the exit status are unchanged; no setting turns it off. That listener exits on the first completed check suite (`--timeout 30m` exits `8` instead). Read `gh pr checks` once the listener is subscribed, then re-read it after each event. It creates or reuses a 24-hour subscription -- a write, so it stays out of the allowlist.
 
 ## GitHub: Cache Management
 

@@ -109,7 +109,7 @@ Effective access is the **maximum** of the base role and every explicit grant, s
 | Team repo grants | `admin:org` (fine-grained: repo `Administration: write` + org `Members: read` + repo `Metadata: read`); caller must have admin on the repo and be able to see the team |
 | Project collaborators (`updateProjectV2Collaborators`) | `project`; caller must be a project Admin or an org owner |
 
-`admin:org` is not part of a default `gh` login, and it is the team grants that need it -- `write:org` does not cover teams. It lets the token fully manage the org, its teams, projects and memberships, so propose it only for a grant the user asked for. Adding it needs an interactive device flow the **user** must run themselves (the fine-grained permissions above apply only to a token supplied via `gh auth login --with-token`; `gh auth refresh` deals in classic scopes):
+`admin:org` is not part of a default `gh` login, and it is the team grants that need it -- `write:org` does not cover teams. It lets the token fully manage the org, its teams, projects and memberships, so propose it only for a grant or a revocation the user asked for. Adding it needs an interactive device flow the **user** must run themselves (the fine-grained permissions above apply to a fine-grained token, supplied through `GH_TOKEN` or `gh auth login --with-token`; `gh auth refresh` deals in classic scopes):
 
 ```bash
 gh auth refresh -h github.com -s admin:org
