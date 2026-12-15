@@ -17,7 +17,7 @@ One more is returned by GET and cannot be changed **anywhere** on a Free or Team
 
 ## Settings PATCH does change
 
-PATCH **does** accept `default_repository_permission` (`read|write|admin|none`), `members_can_create_repositories`, and `members_allowed_repository_creation_type`. Because the silent-ignore failure mode exists, **always re-read after a PATCH** instead of trusting the response body:
+PATCH **does** accept `default_repository_permission` (`read|write|admin|none`), `members_can_create_repositories`, and `members_allowed_repository_creation_type`. Each changes access for every member: show the user the PATCH and its effect, and send it only on their explicit yes. Because the silent-ignore failure mode exists, **always re-read after a PATCH** instead of trusting the response body:
 
 ```bash
 gh api --method PATCH orgs/<org> -f default_repository_permission=none -F members_can_create_repositories=false

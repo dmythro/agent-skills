@@ -46,6 +46,8 @@ Effective permission is the **highest** of org base, team grant, and direct gran
 
 ## Grant repo access (prefer teams)
 
+**Every grant and revoke in this file is the user's decision:** show the exact command and what it grants or removes, and run it only on their explicit yes.
+
 ```bash
 gh api --method PUT orgs/<org>/teams/<team>/memberships/<user> -f role=member
 gh api --method PUT orgs/<org>/teams/<team>/repos/{owner}/{repo} -f permission=triage
@@ -107,7 +109,7 @@ Effective access is the **maximum** of the base role and every explicit grant, s
 | Team repo grants | `admin:org` (fine-grained: repo `Administration: write` + org `Members: read` + repo `Metadata: read`); caller must have admin on the repo and be able to see the team |
 | Project collaborators (`updateProjectV2Collaborators`) | `project`; caller must be a project Admin or an org owner |
 
-`admin:org` is not part of a default `gh` login, and it is the team grants that need it -- `write:org` does not cover teams. Adding it needs an interactive device flow the **user** must run themselves (the fine-grained permissions above apply only to a token supplied via `gh auth login --with-token`; `gh auth refresh` deals in classic scopes):
+`admin:org` is not part of a default `gh` login, and it is the team grants that need it -- `write:org` does not cover teams. It lets the token fully manage the org, its teams, projects and memberships, so propose it only for a grant the user asked for. Adding it needs an interactive device flow the **user** must run themselves (the fine-grained permissions above apply only to a token supplied via `gh auth login --with-token`; `gh auth refresh` deals in classic scopes):
 
 ```bash
 gh auth refresh -h github.com -s admin:org

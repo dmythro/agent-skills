@@ -26,7 +26,6 @@ Match any read-only CI subcommand variation regardless of `--json` fields or fla
       "Bash(gh run list:*)",
       "Bash(gh workflow list:*)",
       "Bash(gh workflow view:*)",
-      "Bash(gh variable list:*)",
       "Bash(gh secret list:*)",
       "Bash(gh cache list:*)",
       "Bash(gh ruleset list:*)",
@@ -48,10 +47,10 @@ Match any read-only CI subcommand variation regardless of `--json` fields or fla
 
 - `gh pr checks`, `gh run view`, `gh run list` -- **read-only subcommands**, no flag combination can cause writes
 - `gh workflow list`, `gh workflow view` -- list/view only, not `gh workflow run` (which triggers execution)
-- `gh variable list`, `gh secret list`, `gh cache list` -- read-only listing (names only, not values)
+- `gh secret list`, `gh cache list` -- read-only listing (names, dates and sizes; never a secret's value)
 - `gh ruleset list/view/check` -- read-only inspection
 - `glab ci status/get/list/view/trace` -- all read-only CI queries
-- `gh auth status`, `glab auth status` -- exact match (no `:*`) because `--show-token` flag would expose credentials. Since gh v2.103, `gh auth status` also renews and stores an expired or near-expiry token when the login uses refreshable credentials (`gh auth login --expiring`), unless `--no-refresh` is given. Renewal needs a valid refresh token: once the server rejects it, gh removes the stored credential and only `gh auth login` restores it. That is the same refresh, removal included, that every gh command's API client performs under such a login, so the pattern stays bare -- `--no-refresh` does not exist before v2.103. For an expired access token, v2.103.3 `--no-refresh` reports that the token `has expired` and names the fix (rerun without `--no-refresh`, or `gh auth login -h <host>` once the refresh token has expired too); v2.103.0 through v2.103.2 report a failed login (`The token in <source> is invalid`) and suggest re-authenticating, although a bare `gh auth status` renews the token while its refresh token is valid. Classic tokens are untouched
+- `gh auth status`, `glab auth status` -- exact match (no `:*`) because `--show-token` flag would expose credentials. Since gh v2.103, `gh auth status` also renews and stores an expired or near-expiry token when the login uses refreshable credentials (`gh auth login --expiring`), unless `--no-refresh` is given. That is the same refresh every gh command's API client performs under such a login, so the pattern stays bare -- `--no-refresh` does not exist before v2.103. Renewal needs a valid refresh token: once the server rejects it, gh removes the stored credential and only `gh auth login` restores it (since v2.106 it first re-reads the store and keeps a credential another gh process renewed meanwhile). Where gh cannot save a renewed token it skips the refresh instead of spending the refresh token, and keeps presenting the current one: since v2.104 when its state directory is not writable, since v2.107 also when the keyring or `hosts.yml` cannot be written -- the usual case in a sandbox. Every gh command then warns on stderr and names the fix (a run outside the sandbox, or `gh auth login -h <host>`): a skipped refresh since v2.104, a failed, rejected or unsaved one since v2.106.1. Since v2.104 a failed check also prints its cause (`- Error: ...`: rate limit, server or network). For an expired access token, `--no-refresh` reports since v2.103.3 that the token `has expired` and names the fix (rerun without `--no-refresh`, or `gh auth login -h <host>` once the refresh token has expired too); v2.103.0 through v2.103.2 report a failed login (`The token in <source> is invalid`) and suggest re-authenticating, although a bare `gh auth status` renews the token while its refresh token is valid. Classic tokens are untouched
 - Shell operator awareness prevents injection
 
 ---
@@ -64,7 +63,7 @@ Match any read-only CI subcommand variation regardless of `--json` fields or fla
 - **`gh run delete`** -- deletes workflow run logs
 - **`glab ci retry`** -- retries failed pipeline
 - **`glab ci cancel`** -- cancels running pipeline
-- **`gh variable get`** -- retrieves variable values, which may contain secrets
+- **`gh variable list`**, **`gh variable get`** -- print variable values (`list` prints a value column, its `--json` a `value` field), and teams store credentials in variables too
 - **`glab variable list`** -- exposes CI/CD variable values, which often contain secrets (API keys, passwords)
 - **All `gh api` / `glab api` calls** -- cannot distinguish read from write by pattern alone
 
@@ -82,7 +81,6 @@ For maximum restriction, use exact command strings that only auto-approve specif
 "Bash(gh run list --json databaseId,displayTitle,status,conclusion,headBranch,event --limit 10)",
 "Bash(gh pr view --json mergeable,reviewDecision,statusCheckRollup,isDraft,mergeStateStatus)",
 "Bash(gh workflow list --json id,name,state)",
-"Bash(gh variable list)",
 "Bash(gh secret list)",
 "Bash(gh cache list)",
 "Bash(gh ruleset list)",

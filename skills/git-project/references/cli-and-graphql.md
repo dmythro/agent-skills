@@ -2,7 +2,7 @@
 
 Beyond the everyday board commands in `SKILL.md`: project ids, `item-edit` by ID and for other field types, reading items, ordering, workflows and project settings.
 
-**How the pin was verified** (`SKILL.md`, gh v2.103.3): every `gh` subcommand and flag used in this skill against its `--help` on v2.102.0 (2026-09-30), then the `pkg/cmd` sources diffed from v2.102.0 to v2.103.2 (2026-10-27) and on to v2.103.3 (2026-11-09), since `--help` is generated from them. No flag of a subcommand used here changed: `gh issue create`/`edit` changed only how `--body-file` resolves attachment paths, and v2.103.3 touches only `gh auth status` output.
+**How the pin was verified** (`SKILL.md`, gh v2.107.0, 2026-12-10): every `gh` subcommand and flag used in this skill against its `--help` on v2.107.0, after the `pkg/cmd` sources were diffed release by release from v2.103.3, the previous pin, since `--help` is generated from them. No flag of a subcommand used here changed: `gh issue create`/`edit`/`list`/`view` and `gh project item-list` changed only how they cache feature detection (v2.106.1), `gh auth refresh` only its help text and how it reads scopes when a refresh is skipped (v2.104).
 
 **Org-owned projects:** the GraphQL project reads in this skill use `viewer { projectV2 }` (the `@me` case). For an org-owned project replace it with `organization(login: "ORG") { projectV2 }`, and `.data.viewer` with `.data.organization` in the `--jq`. Repo-scoped reads (`repository(owner, name)`, REST `repos/{owner}/{repo}/...`) are unaffected.
 
