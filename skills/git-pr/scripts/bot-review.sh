@@ -81,7 +81,7 @@ elif [ "${1:-}" = coderabbit ]; then
   #         plain "review" answers "Review finished." without reviewing anything. A bounce costs
   #         nothing (it consumes no review and moves no deadline -- capacity is set by earlier
   #         COMPLETED reviews) but buys nothing either, so probe the window with
-  #         "@coderabbitai rate limit" -- remaining allowance + next availability, no review
+  #         "@coderabbitai reviews remaining?" -- remaining allowance + next availability, no review
   #         spent -- instead of retrying blind.
   #     Quota-limited per plan (hourly buckets): instead of a review it may post "Review limit
   #     reached ... Next review available in: N minutes" -- the quota refills over time. Auto-reviews

@@ -34,10 +34,10 @@ HTTP/1.1, TLS, DNS, and Zstandard: `Bun.serve`, `fetch`, `Bun.connect`, `Bun.dns
    sent the expired leaf alone; an unexpired leaf from an unknown issuer still reports that. Code
    that took that code to mean "add the CA" now sees the expiry first.
 3. **SQLite 3.54.1 on Linux and Windows** (3.53.4 in 1.4.3 and 1.4.4) refuses to `ALTER TABLE`
-   a column named `rowid`, `oid`, or `_rowid_`: adding one throws `SQLITE_ERROR` `cannot add rowid
+   a rowid table's column named `rowid`, `oid`, or `_rowid_`: adding one throws `SQLITE_ERROR` `cannot add rowid
    alias: rowid`, and renaming to or from such a name or dropping it fail the same way, in
    `bun:sqlite`, `node:sqlite`, and `Bun.SQL`'s SQLite adapter. `CREATE TABLE` with such a column
-   still works. macOS loads the system SQLite (3.54.0 on macOS 27.2, which still allows them).
+   still works, and so does a `WITHOUT ROWID` table. macOS loads the system SQLite (3.54.0 on macOS 27.2, which still allows them).
    `node:sqlite`'s `setAuthorizer()` callback now also runs for functions in `DEFAULT`
    expressions (release notes).
 

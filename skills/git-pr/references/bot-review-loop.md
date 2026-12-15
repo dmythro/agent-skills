@@ -86,7 +86,8 @@ repeat:
          BOT_BOUNCES=3 (the fourth bounce in a row): STOP "four bounces in a row -- HEAD
          unreviewed; retrying is the user's call". Else `R bucket` once: a "Review
          completed" on any open PR newer than this bounce means the bucket is open -- skip the
-         wait (an older one under a newer bounce proves nothing). Else `R sleep-until
+         wait with `R rerequest <PR> full` (GATE first; a READ still answers 6 until the
+         deadline). An older one under a newer bounce proves nothing. Else `R sleep-until
          <BOT_WAIT_UNTIL>` in the BACKGROUND (slack included). The next READ posts a fresh FULL-review
          trigger (GATE first), unless the threads closed the round meanwhile (7); read its ack
          first. A repeat bounce means a short window, not a broken bot. No round consumed

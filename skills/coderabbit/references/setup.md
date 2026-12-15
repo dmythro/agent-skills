@@ -4,7 +4,7 @@ Installing, authenticating and updating the CodeRabbit CLI, running it headless,
 
 ## Installing
 
-The [CLI docs](https://docs.coderabbit.ai/cli) (2026-12-15) list four methods. Prefer a package manager, which installs a verified release without running a fetched script:
+The [CLI docs](https://docs.coderabbit.ai/cli) (2026-12-15) list four methods. Prefer a package manager: it installs a verified release, with no fetched script piped into a shell (npm's `postinstall` does run, to download and verify the binary):
 
 | Method | Install | Links | Updates with |
 |---|---|---|---|
@@ -41,10 +41,10 @@ Failing the build on findings: `review-command.md`, Gating CI.
 
 ## Platform API: `coderabbit api`
 
-JSON from the CodeRabbit API, one line per response ([API from the CLI](https://docs.coderabbit.ai/api/cli), 2026-12-15; all of it needs v0.9.8+). **It needs an API key** -- one stored with `auth login --api-key`, or `coderabbit api --api-key-file <path> <command>` for that command only (a missing or empty file fails with `invalid_request`, never falling back). A browser login gets `unauthenticated` (exit `1`); since v0.9.8 a rejected key reads `unauthenticated` and a missing permission `forbidden`.
+JSON from the CodeRabbit API, one line per response ([API from the CLI](https://docs.coderabbit.ai/api/cli), 2026-12-15; all of it needs v0.9.8+). **It needs an API key** -- an agentic key stored with `auth login --api-key` (the CLI saves no other kind), or `coderabbit api --api-key-file <path> <command>` for that command only, the one way to pass a user key (a missing or empty file fails with `invalid_request`, never falling back). A browser login gets `unauthenticated` (exit `1`); since v0.9.8 a rejected key reads `unauthenticated` and a missing permission `forbidden`.
 
 - `api me` (v0.9.3) -- the key's owner and selected organization: a check that a CI key resolves to the organization holding the seat. A workspace key selects one with `--org-id` or (after v0.9.3) `--org-name`.
-- `api repositories list|get|effective-config` and `api pull-requests list|get|review-status` (after v0.9.3) read only. `<repository-id>` is the provider's ID that `repositories list` returns. `effective-config` (v0.9.8, GitHub Cloud) exports the settings saved in CodeRabbit, not uncommitted config edits; `repositories saved-instructions` (v0.9.8) needs an Enterprise user key and reads a snapshot, not the current commit. `pull-requests get --include threads` also returns review threads (`git-pr` skill for thread handling).
+- `api repositories list|get|effective-config` and `api pull-requests list|get|review-status` (after v0.9.3) read only. `<repository-id>` is the provider's ID that `repositories list` returns. `effective-config` (v0.9.8, GitHub Cloud) exports the settings saved in CodeRabbit, not uncommitted config edits; `repositories saved-instructions` (v0.9.8) needs an Enterprise user key, so `--api-key-file`, and reads a snapshot, not the current commit. `pull-requests get --include threads` also returns review threads (`git-pr` skill for thread handling).
 - **`api request <path>`** (after v0.9.3) calls any operation, and `-X POST|PUT|PATCH|DELETE` or `--input` makes it a write: run a non-GET only on the user's explicit request (`allowlist.md`, Not Included).
 
 With a key file the CLI calls the US region; for EU set `CODERABBIT_HOST_URL=https://app.eu.coderabbit.ai` (the app address, not the API's) or pass `--host-url`.
