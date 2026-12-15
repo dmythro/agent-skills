@@ -63,9 +63,10 @@ description: >-
 3. **Version pin** (skills that drive a CLI) -- a bold `**Verified against <tool> vX.Y.Z** (YYYY-MM-DD)` line right after the opening paragraph, naming what was checked and what to do when the installed version is newer
 4. **"When to Use"** section -- bullet list of triggering scenarios
 5. **"Critical Rule"** or **"Critical Rules"** section -- bold, imperative, must-follow constraints
-6. **Major topic sections** (H2) covering the skill's API/CLI surface
-7. **Key Gotchas** / **Best Practices** -- a numbered list at the end; use either name (most skills use `## Key Gotchas`)
-8. **References** -- blockquote pointers to `references/*.md` files
+6. **Everyday sections** (H2) -- the commands or procedure used on most tasks, a line or two each
+7. **References** -- a read-when table at the end: each `references/*.md` file and the task that needs it
+
+A gotcha lives in the section it belongs to, not in a separate list at the end.
 
 ### Reference Files (`references/*.md`)
 
@@ -105,7 +106,8 @@ within budget:
 ## Scripts
 
 - Run by path: `bash <skill-dir>/scripts/<name>.sh` -- don't rely on the
-  executable bit surviving installation.
+  executable bit surviving installation. A skill whose tasks already need Bun
+  may ship TypeScript instead, run as `bun <skill-dir>/scripts/<name>.ts`.
 - Portable shell: macOS `/bin/bash` 3.2 (no associative arrays, `mapfile` or
   `${x,,}`), and sourceable from zsh when the skill offers sourcing.
 - A usage block at the top (`--help`), the exit codes, and which commands
@@ -150,10 +152,10 @@ comparison matrices. Align columns for readability in source.
 
 ### Cross-References
 
-Use blockquote format to point to reference files:
+Point to the exact file and section, so the agent reads only that part:
 
 ```markdown
-> **Reference**: See `references/file-io.md` for full API details
+Detail: `references/file-io.md`, Streaming Writes.
 ```
 
 ### Emphasis
@@ -199,7 +201,7 @@ State version differences, not just the latest behavior: where a release changed
 
 1. Create `skills/<skill-name>/SKILL.md` with proper YAML frontmatter
 2. Create `skills/<skill-name>/references/` directory
-3. Add reference files for each major sub-topic
+3. Add reference files for each major sub-topic, and `evals/<skill-name>.md` with probes
 4. Optionally add `references/allowlist.md` for tool permission patterns
 5. Update `README.md` to include the new skill in the "Available Skills" table
    with its install command: `bunx skills add dmythro/agent-skills --skill <name>`
@@ -210,7 +212,8 @@ State version differences, not just the latest behavior: where a release changed
 1. **Missing language tags** on code blocks -- always specify the language
 2. **Overly verbose explanations** -- agents need facts, not tutorials
 3. **Inconsistent frontmatter** -- `name` must be kebab-case, `description`
-   must not end with a period
+   must not end with a period, and a `>-` line never breaks at a hyphen: the
+   fold adds a space (`git-` + `pr` reads `git- pr`)
 4. **Broken cross-references** -- verify `references/*.md` paths exist
 5. **Skipping heading levels** -- go H1 -> H2 -> H3, never skip
 6. **Inline code agents must retype** -- a shell function an agent sources on every call belongs in `scripts/`
