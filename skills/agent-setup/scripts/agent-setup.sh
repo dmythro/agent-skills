@@ -40,13 +40,14 @@ agents() {
 
 bytes() { wc -c < "$1" | tr -d ' '; }
 
-state() {  # prints the target's state: source | linked | link:<dest> | same | differs | missing
+state() {  # prints the target's state: source | linked | link:<dest> | dir | same | differs | missing
   local t="$1"
   if [ -f "$t" ] && [ ! -L "$t" ] && [ "$t" -ef "$src" ]; then
     echo source
   elif [ -L "$t" ]; then
-    local d; d="$(readlink "$t")"
-    if [ "$d" = "$src" ]; then echo linked; else echo "link:$d"; fi
+    if [ "$t" -ef "$src" ]; then echo linked; else echo "link:$(readlink "$t")"; fi
+  elif [ -d "$t" ]; then
+    echo dir
   elif [ -f "$t" ]; then
     if cmp -s "$t" "$src"; then echo same; else echo differs; fi
   else
@@ -63,6 +64,7 @@ while IFS='|' read -r name dir target shadows; do
     source) msg="is the source itself" ;;
     linked) msg="linked to the source" ;;
     link:*) msg="a link to ${s#link:}, not the source" ;;
+    dir) msg="a directory, not a file: left alone, move it yourself" ;;
     same) msg="its own copy, identical to the source ($(bytes "$target") bytes)" ;;
     differs) msg="its own file, $(bytes "$target") bytes, different from the source" ;;
     missing) msg="no global rules file" ;;
@@ -74,14 +76,19 @@ while IFS='|' read -r name dir target shadows; do
   done
   [ "$name" = opencode ] && [ "$s" = missing ] && echo "  opencode falls back to ~/.claude/CLAUDE.md while this file is missing"
   [ "$cmd" = link ] || continue
-  case "$s" in linked|source) continue ;; esac
+  case "$s" in linked|source|dir) continue ;; esac
   case "$s" in
     missing) plan="link it" ;;
     *) plan="move it to $target.bak-$stamp, then link it" ;;
   esac
   if [ "$apply" = 1 ]; then
     if [ "$s" != missing ]; then mv "$target" "$target.bak-$stamp" || { rc=1; continue; }; fi
-    ln -s "$src" "$target" && echo "  done: $plan" || rc=1
+    if ln -s "$src" "$target"; then
+      echo "  done: $plan"
+    else
+      rc=1
+      [ "$s" != missing ] && mv "$target.bak-$stamp" "$target" && echo "  link failed: restored $target"
+    fi
   else
     echo "  would $plan (dry run: add --apply)"
   fi
