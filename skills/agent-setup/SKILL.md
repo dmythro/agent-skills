@@ -30,10 +30,10 @@ bash {skill_dir}/scripts/agent-setup.sh status            # read-only: each agen
 bash {skill_dir}/scripts/agent-setup.sh link              # dry run: what --apply would move and link
 bash {skill_dir}/scripts/agent-setup.sh link --apply      # on the user's yes
 bunx skills add dmythro/agent-skills --list               # read-only: the skills on offer
-bunx skills add dmythro/agent-skills -g -s <names>        # the user's picks, only on their yes
+bunx skills add dmythro/agent-skills -g -s <names> -a <agents>   # the user's picks, on their yes
 ```
 
-**Skills install only on the user's yes, after they have seen what they get**: a skill is third-party instructions every agent then follows. Inside an agent the CLI asks nothing -- it detects the agent and answers yes itself (skills v1.11.0) -- and it prints no audit while telemetry is off (`DO_NOT_TRACK`, `DISABLE_TELEMETRY`). So list the skills and show the user each pick's audit (`https://skills.sh/<owner>/<repo>/<skill>`) and its SKILL.md first, whichever way it installs; then install only their picks, or give them the command for their own terminal.
+**Skills install only on the user's yes, after they have seen what they get**: a skill is third-party instructions every agent then follows. Inside an agent the CLI asks nothing -- it detects the agent and answers yes itself (skills v1.11.0) -- and it prints no audit while telemetry is off (`DO_NOT_TRACK`, `DISABLE_TELEMETRY`). So list the skills and show the user each pick's audit (`https://skills.sh/<owner>/<repo>/<skill>`) and its SKILL.md first, whichever way it installs; then install only their picks, or give them the command for their own terminal. Name the agents with `-a` (`claude-code`, `codex`, `opencode`, `gemini-cli`, `antigravity`, as `status` found them): inside an agent the CLI installs only for itself, and a terminal may reuse an earlier choice.
 
 The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks another. Later: `bunx skills update -g`, which only refreshes installed skills. To check an agent loaded the rules, ask it what its global instructions say about one rule; that costs one short turn.
 
