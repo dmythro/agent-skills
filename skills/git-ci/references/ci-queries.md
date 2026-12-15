@@ -70,6 +70,10 @@ gh run view {run_id} --log-failed
 gh run view {run_id} --log
 ```
 
+**gh < 2.106 truncates logs silently:** `--log` and `--log-failed` stop printing a step's log at its first line over 64 KiB (minified bundles, long JSON) and still exit `0`, so the error after that line never shows. Upgrade, or read the job's raw log (`gh api repos/{owner}/{repo}/actions/jobs/{job_id}/logs --allow-escape-sequences`, manual approval; without the flag `gh api` refuses a log that carries ANSI colour codes).
+
+**The agent hint (gh >= 2.105).** When gh detects an agent (`CLAUDECODE`, `AI_AGENT` and similar variables) and the account is in the GitHub Event Streams preview (gh >= 2.106.1; v2.105.0 and v2.106.0 show it to every agent on `github.com`), `gh run view` on an unfinished run of a PR prints a multi-line `hint:` block on stderr suggesting `gh event listen --resource <pr-url> --event com.github.pull_request.check_suite.status.changed.v1`. stdout, `--json` output and the exit status are unchanged; no setting turns it off. That listener exits on the first completed check suite (`--timeout 30m` exits `8` instead), so re-read `gh pr checks` after each event. It creates or reuses a 24-hour subscription -- a write, so it stays out of the allowlist.
+
 ## GitHub: Cache Management
 
 ```bash
@@ -153,5 +157,5 @@ glab mr view -F json | jq '{merge_status:.merge_status,conflicts:.has_conflicts,
 ## GitLab: Variables
 
 ```bash
-glab variable list
+glab variable list      # prints values: manual approval only (allowlist.md, Not Included)
 ```

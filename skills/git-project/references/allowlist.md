@@ -65,6 +65,7 @@ Every project write -- they change boards, fields, issues, or links:
 - **Milestone writes** -- `POST`/`PATCH`/`DELETE` on `repos/*/milestones[/*]` (create, edit, close, delete)
 - **Issue-type management** -- `POST`/`PUT`/`DELETE` on `orgs/*/issue-types[/*]` (org-admin catalog changes)
 - **Access grants** -- team membership and team repo `PUT`, `DELETE`/`PUT` on `repos/*/collaborators/*`, `PATCH /orgs/*` (org settings), and `updateProjectV2Collaborators` -- they change who can reach the repo and the board
+- **Scope changes** -- `gh auth refresh -s <scope>`, `gh auth login`: they widen what the token may do and run a browser sign-in, so the user runs them
 - **GraphQL mutations** -- `updateProjectV2ItemFieldValue`, `updateProjectV2ItemPosition`, `addSubIssue`, etc. (`mutation {`)
 
 ### Opt-in: the status-flow edit
