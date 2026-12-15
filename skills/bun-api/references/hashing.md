@@ -210,11 +210,9 @@ Bun.password.hashSync(password: string, options?: PasswordHashOptions): string
 Bun.password.verifySync(password: string, hash: string): boolean
 ```
 
-### Bcrypt (Default)
+### Bcrypt
 
 ```typescript
-const hash = await Bun.password.hash('password')
-// Or explicitly:
 const hash = await Bun.password.hash('password', {
   algorithm: 'bcrypt',
   cost: 10,              // Rounds: 4-31 (default: 10)
@@ -223,10 +221,12 @@ const hash = await Bun.password.hash('password', {
 const valid = await Bun.password.verify('password', hash)  // true/false
 ```
 
-### Argon2id (Recommended for New Projects)
+### Argon2id (Default)
 
 ```typescript
-const hash = await Bun.password.hash('password', {
+const hash = await Bun.password.hash('password')   // $argon2id$v=19$m=65536...
+// Or with explicit costs:
+const tuned = await Bun.password.hash('password', {
   algorithm: 'argon2id',
   memoryCost: 65536,     // KiB (default: 65536 = 64 MB)
   timeCost: 2,           // Iterations (default: 2)
@@ -237,7 +237,7 @@ const hash = await Bun.password.hash('password', {
 
 | Algorithm | Use Case |
 |-----------|----------|
-| `argon2id` | Recommended default — hybrid (resists side-channel + GPU attacks) |
+| `argon2id` | Recommended default -- hybrid (resists side-channel + GPU attacks) |
 | `argon2i` | Side-channel resistant (use when timing attacks are the primary concern) |
 | `argon2d` | GPU-resistant (faster, but vulnerable to side-channel attacks) |
 
@@ -268,7 +268,7 @@ const same = await promisify(argon2)('argon2id', params)
 
 ### Verify Auto-Detects Algorithm
 
-`Bun.password.verify()` automatically detects the algorithm from the hash string — you don't need to specify it:
+`Bun.password.verify()` automatically detects the algorithm from the hash string -- you don't need to specify it:
 
 ```typescript
 const bcryptHash = await Bun.password.hash('pw')

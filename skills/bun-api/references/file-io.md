@@ -1,8 +1,8 @@
 # File I/O Reference
 
 > Full API: `node_modules/bun-types/docs/runtime/file-io.mdx`,
-> `runtime/streams.mdx`, `runtime/binary-data.mdx`, plus ~40 task-shaped pages under
-> `docs/guides/read-file/`, `guides/write-file/`, and `guides/streams/`.
+> `runtime/streams.mdx`, `runtime/binary-data.mdx`, `runtime/glob.mdx`, plus ~40 task-shaped
+> pages under `docs/guides/read-file/`, `guides/write-file/`, and `guides/streams/`.
 
 **Changed in 1.4:** `fs.rmdir` no longer accepts `{ recursive: true }` -- it throws
 `ERR_INVALID_ARG_VALUE`, matching Node. Use `fs.rm(path, { recursive: true, force: true })`.
@@ -107,6 +107,26 @@ await Bun.write(2, 'to stderr')     // fd 2 = stderr
 await Bun.write('stream-output.txt', readableStream)
 ```
 
+### Common Patterns
+
+```typescript
+// JSON transform
+const data = await Bun.file('input.json').json()
+data.version = '2.0.0'
+await Bun.write('output.json', JSON.stringify(data, null, 2))
+
+// File generation from template
+const template = await Bun.file('template.html').text()
+const output = template.replace('{{title}}', 'My Page')
+await Bun.write('index.html', output)
+
+// Check if file exists before reading
+const file = Bun.file('config.json')
+if (await file.exists()) {
+  const config = await file.json()
+}
+```
+
 ## FileSink (Incremental Writer)
 
 For writing large files incrementally without holding everything in memory.
@@ -182,6 +202,102 @@ out.write('line 2\n')
 out.flush()
 ```
 
+## Bun.Glob
+
+Pattern matching for file paths.
+
+```typescript
+new Bun.Glob(pattern: string)
+```
+
+### Methods
+
+```typescript
+interface Glob {
+  // Test if a string matches the pattern
+  match(path: string): boolean
+
+  // Async scan directory
+  scan(options?: string | GlobScanOptions): AsyncIterable<string>
+
+  // Sync scan directory
+  scanSync(options?: string | GlobScanOptions): Iterable<string>
+}
+
+interface GlobScanOptions {
+  cwd?: string              // Directory to scan (default: '.')
+  dot?: boolean             // Include dotfiles (default: false)
+  onlyFiles?: boolean       // Skip directories (default: true)
+  absolute?: boolean        // Return absolute paths (default: false)
+  followSymlinks?: boolean  // Follow symlinks (default: false)
+}
+```
+
+### Pattern Syntax
+
+| Pattern | Matches |
+|---|---|
+| `*` | Any characters except `/` |
+| `**` | Any characters including `/` (recursive) |
+| `?` | Single character except `/` |
+| `[abc]` | Character class |
+| `[!abc]` or `[^abc]` | Negated character class |
+| `{a,b,c}` | Alternation; nests to any depth as of v1.4.4 (10 levels and 10 groups before) |
+| `{1..3}`, `{01..10}`, `{a..e}`, `{1..9..2}` | A number or letter in the range; the third value is the step (v1.4.4+) |
+| `?(a\|b)`, `*(a\|b)`, `+(a\|b)` | Zero or one, zero or more, one or more of the patterns (v1.4.4+) |
+| `@(a\|b)` | Exactly one of the patterns (v1.4.4+) |
+| `!(a\|b)` | Anything in a path segment except the patterns (v1.4.4+) |
+
+```typescript
+new Bun.Glob('**/!(*.test).ts').match('src/cart.test.ts')   // false; src/cart.ts -> true
+new Bun.Glob('src/@(app|lib)/**/*.ts').match('src/app/a.ts') // true
+new Bun.Glob('v{01..10}.ts').match('v05.ts')                 // true; 'v5.ts' -> false
+new Bun.Glob('*[(]1).txt').match('copy(1).txt')              // true: a literal "(" -- see below
+```
+
+**Changed in 1.4.4 -- extglob and ranges.** Bun 1.4.3 matched these characters literally. Patterns
+that relied on that change meaning: `*(1).txt` matched `copy(1).txt` and now means "zero or more
+`1`, then `.txt`"; `!(g)/a.ts` negated the literal `(g)/a.ts` (everything else matched) and now
+means `a.ts` in any folder but `g`; `{1..3}` was the text `1..3`. Escape a literal parenthesis as
+`[(]`. Parentheses without a
+prefix stay literal (`app/(marketing)/**`), file names containing these characters still match
+ordinary patterns, and the same syntax applies wherever Bun takes a glob: `--filter`, and
+`workspaces`, `files`, and `sideEffects` in `package.json` (`"workspaces": ["packages/!(internal)"]`
+works). Bun Shell still treats quoted text and `${}` values literally.
+
+Also fixed in 1.4.4: `**` inside braces (`{src/**,lib/**}`) matched like `*`; and `scan()` /
+`scanSync()` treated a truthy non-`true` option (`{ dot: 1 }`) as `false` (release notes for the
+last). `match()` is 1.6x to 5x faster; create the `Glob` once and reuse it.
+
+### Examples
+
+```typescript
+const glob = new Bun.Glob('**/*.{ts,tsx}')
+
+// Check match
+glob.match('src/index.ts')      // true
+glob.match('README.md')         // false
+
+// Scan files
+for await (const path of glob.scan('./src')) {
+  console.log(path)             // Relative paths
+}
+
+// Scan with options
+const paths = []
+for await (const path of glob.scan({
+  cwd: './src',
+  absolute: true,
+  dot: true,
+  followSymlinks: true,
+})) {
+  paths.push(path)
+}
+
+// Collect all matches into array
+const allFiles = Array.from(glob.scanSync('./src'))
+```
+
 ## File Watching
 
 ```typescript
@@ -233,4 +349,64 @@ await Bun.write(tmpPath, 'temp content')
 // Clean up
 const { unlinkSync } = require('fs')
 unlinkSync(tmpPath)
+```
+
+## Script Patterns
+
+### CLI Script Template
+
+```typescript
+#!/usr/bin/env bun
+
+const args = Bun.argv.slice(2)
+const command = args[0]
+
+switch (command) {
+  case 'generate':
+    await generate(args.slice(1))
+    break
+  case 'process':
+    await process(args.slice(1))
+    break
+  default:
+    console.log('Usage: script <generate|process> [args]')
+    process.exit(1)
+}
+```
+
+### File Generator
+
+```typescript
+const glob = new Bun.Glob('**/*.schema.json')
+
+for await (const path of glob.scan('./schemas')) {
+  const schema = await Bun.file(`./schemas/${path}`).json()
+  const code = generateTypeScript(schema)
+  const outPath = path.replace('.schema.json', '.ts')
+  await Bun.write(`./generated/${outPath}`, code)
+}
+```
+
+### Data Pipeline
+
+```typescript
+import { $ } from 'bun'
+import { Database } from 'bun:sqlite'
+
+// Fetch data
+const data = await $`curl -s https://api.example.com/data`.json()
+
+// Process and store
+const db = new Database('output.sqlite')
+db.exec('CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, value TEXT)')
+
+const insert = db.prepare('INSERT OR REPLACE INTO items (id, value) VALUES (?, ?)')
+const batch = db.transaction((items) => {
+  for (const item of items) {
+    insert.run(item.id, JSON.stringify(item))
+  }
+})
+
+batch(data.items)
+db.close()
 ```

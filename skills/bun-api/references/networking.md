@@ -1,6 +1,7 @@
-# Networking (TCP / UDP / WebSocket / fetch)
+# Networking (TCP / UDP / fetch)
 
-Low-level socket APIs and HTTP client behavior. For the HTTP server, see `http-server.md`.
+Low-level socket APIs and HTTP client behavior. For the HTTP server, see `http-server.md`; for
+the WebSocket client and the `ws` package, `websockets.md`.
 
 > Full API: `node_modules/bun-types/docs/runtime/networking/{fetch,tcp,udp,dns}.mdx`.
 > 1.4 behavior changes -- including TLS defaults that can break a working connection --
@@ -79,98 +80,6 @@ sock.close()
 ```
 
 The `data` handler's fifth `flags` argument (v1.3.12+) reports whether an oversized datagram was `truncated`.
-
-## WebSocket Client
-
-The standard `WebSocket` global is built in (no `ws` package needed).
-
-```typescript
-const ws = new WebSocket('wss://example.com/socket')
-ws.addEventListener('open', () => ws.send('hi'))
-ws.addEventListener('message', (e) => console.log(e.data))
-ws.addEventListener('close', () => {})
-```
-
-### Close Codes and Failures (Changed in 1.4.4)
-
-The client follows browsers and Node, which changes what `close` and `error` report:
-
-| Situation | 1.4.4 | 1.4.3 |
-|---|---|---|
-| `ws.close()` without a code | Empty Close frame; both ends report `1005` | `1000` |
-| When `close` fires | After the server's Close frame (one more round trip), or `1006` if none arrives in 30 s (`BUN_CONFIG_WS_CLOSE_TIMEOUT`) | Right after `close()`, `wasClean: true` regardless |
-| Connection fails (refused, DNS, TLS, bad handshake) | `error` with `event.error.code` (`ECONNREFUSED`, `ENOTFOUND`, `DEPTH_ZERO_SELF_SIGNED_CERT`, `ERR_TLS_CERT_ALTNAME_INVALID`) and the text in `event.message`, then `close` with `1006`, `reason: ""`, `wasClean: false` | `error` without `.error.code`, `close` with `1006` and the text in `reason`; other failures closed with `1002`-`1015` and an English reason |
-| TCP connection lost after `open` | Only `close`, with `1006` | -- |
-
-```typescript
-const ws = new WebSocket('ws://localhost:1')
-ws.onerror = (event: any) => console.error(event.error?.code, event.message)  // ECONNREFUSED ...
-ws.onclose = (event) => console.log(event.code, event.wasClean)               // 1006 false
-```
-
-The rows about the 30 s timeout and the 1.4.3 failure codes come from the release notes; the rest
-was checked on both versions. `ws.terminate()` closes immediately without the handshake.
-
-Also as of v1.4.4 (release notes): `new WebSocket(url, { protocols: 'chat' })` works (it threw
-`Value is not a sequence`), `ws://:token@host` sends the credentials, non-ASCII header values go out
-as Latin-1 like `fetch`, `send()` of a `Bun.file()` or S3 file throws instead of sending an empty
-frame, and a proxy's `407` is reported as such. With an `https://` proxy, `proxy.tls` configures the
-proxy connection separately from the server's `tls`:
-
-```typescript
-const ws = new WebSocket('wss://example.com', {
-  proxy: { url: 'https://proxy.internal:8443', tls: { ca: Bun.file('./proxy-ca.pem') } },
-})
-```
-
-### The `ws` Package (Rewritten in 1.4.4)
-
-`import { WebSocket, WebSocketServer } from "ws"` loads Bun's built-in implementation, which 1.4.4
-rewrote as a port of npm `ws` 8.22.0 over the native client and server. Code written for `ws` on
-Node now behaves the same:
-
-```typescript
-import { WebSocket, createWebSocketStream } from 'ws'
-
-const ws = new WebSocket('wss://example.com/logs', { handshakeTimeout: 5_000, maxPayload: 1024 * 1024 })
-ws.on('error', (err) => console.error(err.code))   // an Error with .code; 1.4.3 passed an ErrorEvent
-ws.on('close', (code, reason) => {})               // reason is a Buffer; 1.4.3 passed a string
-createWebSocketStream(ws, { encoding: 'utf8' }).pipe(process.stdout)   // threw "Not supported yet in Bun"
-```
-
-- **An `'error'` event without a listener is an uncaught exception** and ends the process, as on
-  Node -- 1.4.3 swallowed it. Add an `'error'` listener to every client and server socket.
-- `send()` while `CONNECTING` throws `WebSocket is not open: readyState 0 (CONNECTING)`.
-- Server sockets have `pause()`, `resume()`, and `isPaused`, and are `instanceof WebSocket`.
-- Release notes: `agent`, `createConnection`, and `lookup` are respected (SOCKS proxy agents work);
-  `handshakeTimeout`, `followRedirects`, `origin`, `auth`, `autoPong`, and similar options take
-  effect instead of being ignored; `maxPayload` is enforced, defaulting to 100 MiB (was 16 MiB);
-  `WebSocketServer({ perMessageDeflate })` negotiates compression and accepts any `Duplex`
-  (`http2.createSecureServer({ allowHTTP1: true })`, socket.io sticky sessions); and `ws` servers
-  no longer inherit `Bun.serve`'s 120 s idle timeout, automatic pings, or 16 MiB backpressure limit.
-
-### Over a Unix Socket (v1.3.13+)
-
-`ws+unix://` and `wss+unix://` connect the WebSocket client over a Unix domain socket. The socket path and the request path are separated by `:`.
-
-```typescript
-const ws = new WebSocket('ws+unix:///tmp/app.sock:/realtime')
-```
-
-`perMessageDeflate: false` now correctly omits the compression extension header in the upgrade request (v1.3.14+).
-
-### Pausing Reads (v1.4.1+)
-
-`pause()` stops further reads from the underlying TCP socket: frames already decoded still
-deliver their `message` events, nothing new is read, and the peer sees TCP backpressure.
-`resume()` continues. Both return `true` on success. This is a Bun extension with no browser
-equivalent.
-
-```typescript
-ws.pause()             // true; ws.isPaused === true
-ws.resume()            // true
-ws.bufferedAmount      // bytes still queued to send
-```
 
 ## fetch()
 
@@ -260,6 +169,8 @@ try {
 `Bun.FetchSession` holds connection settings and owns a keep-alive pool. `session.fetch` is
 `fetch` bound to the session; `fetch(url, { session })` is the same through the global `fetch`.
 Bun never shares a connection between two sessions, or between a session and plain `fetch()`.
+Reach for it instead of an `undici` `Agent` / `dispatcher`: Bun's built-in `undici` exports those
+classes so imports succeed, but `fetch()` ignores `dispatcher`.
 
 ```typescript
 const PINNED = 'AB:CD:...'   // SHA-256 fingerprint of the expected leaf certificate

@@ -4,101 +4,11 @@ Built-in SQL client for PostgreSQL, MySQL, and SQLite. Zero dependencies, tagged
 
 > Full API: `node_modules/bun-types/docs/runtime/sql.mdx`.
 
-**Changed in 1.4 -- date and JSON decoding.** Two changes silently alter values read from
-MySQL/MariaDB, so audit any offset-correction or `JSON.parse()` you added as a workaround:
-
-- MySQL `DATETIME` and `TIMESTAMP` decode as **UTC**, matching how `Bun.sql` encodes them, so
-  a `Date` round-trips unchanged. Before 1.4 they came back shifted by the host's UTC offset
-  on any machine not running in UTC. Postgres `timestamp` read through `.simple()` is UTC too;
-  `timestamptz` is unaffected.
-- MariaDB 10.5+ `JSON` columns and JSON function results (`JSON_OBJECT()`, `JSON_EXTRACT()`)
-  are **parsed into objects**. They returned JSON text before -- remove the `JSON.parse()`.
-
-Also new or changed in 1.4: Postgres `infinity`/`-infinity` **dates/timestamps** decode to
-the numbers `Infinity` and `-Infinity` instead of an invalid `Date`; `PGSSLMODE` is honored from the environment
-(`PGSSLMODE=require` against a non-TLS server now fails rather than connecting in plaintext);
-`connectionTimeout` bounds the entire handshake rather than restarting per packet; and
-`sql.unsafe()` / `sql.file()` accept an object of named parameters for `:name`, `$name`, and
-`@name` placeholders on SQLite (an object previously bound nothing and returned no rows).
-Float8/float4 read as **text** (`.simple()`, `sql.unsafe()`) decoded `'Infinity'`/`'-Infinity'`
-to `NaN` on 1.4.0; fixed in 1.4.1 (oven-sh/bun#39777). Also fixed in 1.4.1: `timestamptz` with a
-seconds-level offset returned `Invalid Date` in text queries and arrays, a `Date` written to a
-MySQL `TIMESTAMP` column landed at the wrong instant under a non-UTC session time zone,
-`close()`/`ref()`/`unref()` crashed after the server dropped the connection, and `sql.close()`
-fired `onclose` for pool connections that never connected.
-
-**Changed in 1.4.3** (from the release notes):
-
-- **`sql.begin()` rejects when Postgres rolled the transaction back.** A callback that caught a
-  failed query's error used to resolve while `COMMIT` was answered with `ROLLBACK`; it now
-  rejects with `ERR_POSTGRES_COMMIT_ROLLED_BACK`, and nothing was committed. Let errors
-  propagate, or use `tx.savepoint()` for the step that may fail.
-- **One bad value fails one query.** A parameter that throws while encoding, or a result value
-  the client cannot decode (a multidimensional array, MariaDB `JSON` that `JSON.parse` refuses),
-  rejects only that query; it closed the connection and failed every pipelined query and the
-  open transaction. A write with `RETURNING` may already be stored when its decode fails -- do
-  not retry it blindly; cast the column to `text` or use `.raw()` to read it.
-- **Postgres `bytea` rejects non-binary values.** Binding a `number[]`, a plain object, or a
-  `Date` throws `TypeError`; it silently stored an empty `bytea`.
-- **`tls: Bun.file("ca.pem")`** (or `ssl:`) is the CA to verify against with `verify-full`, the
-  same as `tls: { ca: Bun.file("ca.pem") }` -- the shorthand for an RDS or Cloud SQL bundle.
-- A `numeric(p, s)` zero reads as `"0.0000"`, not `"0"`, through prepared statements.
-- Correctness fixes worth an upgrade: after a failed pipelined Postgres query, a statement new to
-  that connection could resolve with another query's rows (every time behind pgdog), and a MySQL
-  query that failed client-side in a connection's queue never settled while the next one got its
-  rows.
-
-**Changed in 1.4.4.** Verified on the SQLite adapter; PostgreSQL and MySQL items come from the
-release notes and the shipped `sql.mdx`:
-
-- **`PASSWORD` is no longer read** from the environment. Use `PGPASSWORD`, `MYSQL_PASSWORD`,
-  `MARIADB_PASSWORD`, the URL, or the `password` option.
-- **`new SQL({ filename })` selects SQLite** without `adapter`; 1.4.3 connected to PostgreSQL
-  (`ERR_POSTGRES_CONNECTION_REFUSED`). A bare connection string such as `"app.db"` still needs
-  `{ adapter: "sqlite" }`, since Bun reads it as a PostgreSQL host.
-- **A SQLite string of several statements runs all of them** (`sql.unsafe()`, `sql.file()`), and
-  resolves to the first statement's rows. 1.4.3 stopped after a first statement it treated as
-  returning rows, and a `PRAGMA` setter counted: `PRAGMA foreign_keys = ON; CREATE TABLE t (a);`
-  left `t` uncreated (checked with `foreign_keys` and `user_version`), so a migration starting with
-  a `PRAGMA` silently did nothing else. Only PostgreSQL wraps such a
-  string in an implicit transaction; on MySQL and SQLite the statements before a failing one stay
-  applied.
-- **Result metadata:** `affectedRows` is the number of rows written (`0` for a `SELECT`) on SQLite
-  and PostgreSQL, where it was always `null`; `count` is right for `INSERT ... SELECT`; a
-  `sql.begin()` / `tx.savepoint()` callback's result keeps `count` and `command`.
-- **Transactions on SQLite queue:** a second `sql.begin()` waits instead of failing with
-  `cannot start a transaction within a transaction`, and a failed `COMMIT` no longer leaves the
-  transaction open (release notes).
-- **Cancelling:** `query.cancel()` before the query is sent rejects it with
-  `ERR_SQLITE_QUERY_CANCELLED` / `ERR_POSTGRES_QUERY_CANCELLED` / `ERR_MYSQL_QUERY_CANCELLED`; on
-  1.4.3 such a query never settled.
-- **`sql instanceof Bun.SQL`** is `true`; it threw `TypeError`.
-- **PostgreSQL (release notes):** JavaScript arrays bind to array parameters; 35 more array types
-  (`uuid[]`, `int4range[]`, `tsvector[]`) decode as arrays instead of `"{...}"`; `sql.array(["a"])`
-  no longer casts to `JSON[]`, and its `null` elements are SQL `NULL`; a `Date` bound to `text`,
-  `date`, or `time` is ISO 8601; integers from 2^51 to 2^53 - 1 go out as `int8` and come back as
-  strings; an Invalid Date rejects; plain `COPY` without a stream rejects with
-  `ERR_POSTGRES_COPY_NOT_SUPPORTED`; cached statements are re-prepared after `ALTER TABLE` /
-  `DISCARD ALL`, and each connection keeps its 1,024 most recent; `sslmode=prefer` falls back to
-  plaintext against a server without TLS; `PGUSERNAME`, `PGAPPNAME`, `PGOPTIONS`, and
-  `PGCONNECT_TIMEOUT` are read.
-- **MySQL and MariaDB (release notes):** queries on one connection are pipelined again (broken
-  since 1.2.22), `caching_sha2_password` without TLS works for passwords of 20 bytes or more and no
-  longer needs `allowPublicKeyRetrieval: true` on every login, `lastInsertRowid` above 2^53 - 1 is a
-  string (a `BigInt` with `bigint: true`), MariaDB accepts object and array parameters, a refused
-  connection throws the server's error (`errno` 1040), and `sql("db.table")` quotes each part.
-- **Pool (release notes):** `idleTimeout` and `maxLifetime` let a busy, reserved, or in-transaction
-  connection finish first; a pool that lost connections grows back to `max`; `sql.begin()` and
-  `sql.reserve()` wait their turn (FIFO); sockets use 60 s TCP keepalive; and
-  `sql.close({ timeout: 0 })` closes at once.
-- **`bun --hot` reuses connections:** a `new SQL()` with the same settings picks up the previous
-  module's connections after a reload, keeping session state (`SET`, temp tables) and running
-  `onconnect` again; 1.4.3 opened up to `max` new ones per save and left the old ones open
-  (release notes).
-
-For PgBouncer transaction pooling, construct with `new Bun.SQL({ prepare: false })` -- since
-v1.3.11 Bun sends each such query's Parse+Bind+Execute as one atomic batch, so PgBouncer can
-no longer split it across connections and return the wrong result.
+Upgrade checklists per release: Databases in `migration-1.4.md` and `migration-1.4.4.md`, Bun.SQL
+in `migration-1.4.3.md`, the 1.4.1 fixes in `migration-1.4.1-1.4.2.md`. PostgreSQL and MySQL
+behaviour from 1.4.3 and 1.4.4 -- `COPY`, server-side cancel, array binding, `channelBinding`, and
+the rest -- comes from Bun's release notes and the shipped `sql.mdx`, not from a check against a
+server: 1.4.4's `Bun.SQL` was checked on the SQLite adapter only.
 
 ## Prerequisites
 
@@ -134,6 +44,10 @@ over per-field variables (`PGHOST`, `MYSQL_USER`); `PGDATABASE` / `MYSQL_DATABAS
 `MARIADB_DATABASE` are the exception and beat the URL's database. An options object without a
 `url` changes single fields of the environment URL -- `new SQL({ hostname: "replica.internal" })`
 keeps `DATABASE_URL`'s user, password, and `sslmode`.
+
+Also read: `PGPASSWORD`, `MYSQL_PASSWORD`, `MARIADB_PASSWORD`; `PGSSLMODE` (TLS, below);
+`PGUSERNAME`, `PGAPPNAME`, `PGOPTIONS`, `PGCONNECT_TIMEOUT` (v1.4.4+, release notes). `PASSWORD`
+is no longer read (v1.4.4) -- use one of those, the URL, or the `password` option.
 
 ## Basic Queries
 
@@ -185,7 +99,7 @@ interface SQLOptions {
   max?: number              // Max connections in pool (default: varies)
   idleTimeout?: number      // Close idle connections after N seconds
   maxLifetime?: number      // Connection lifetime in seconds (0 = forever)
-  connectionTimeout?: number // Timeout for new connections (seconds)
+  connectionTimeout?: number // Seconds; bounds the whole handshake, not each packet (v1.4+)
   tls?: boolean | TLSOptions // Enable TLS or detailed TLS config
   prepare?: boolean         // Named prepared statements (default: true)
   onconnect?: (client: any) => void
@@ -193,7 +107,7 @@ interface SQLOptions {
   adapter?: "postgres" | "mysql" | "mariadb" | "sqlite"
   filename?: string         // SQLite file; selects SQLite without `adapter` (v1.4.4+)
   transform?: Transform | NameTransform  // SQL.camel / SQL.pascal / SQL.kebab, or { column, undefined } (v1.4.4+)
-  channelBinding?: "disable" | "prefer" | "require"   // PostgreSQL SCRAM-SHA-256-PLUS (v1.4.4+)
+  channelBinding?: "disable" | "prefer" | "require"   // PostgreSQL SCRAM-SHA-256-PLUS (v1.4.4+, release notes)
   foundRows?: boolean       // MySQL: affectedRows counts matched rows, like mysql2 (v1.4.4+)
 }
 ```
@@ -201,8 +115,16 @@ interface SQLOptions {
 PostgreSQL and MySQL URLs also take `?connect_timeout=`, `?idle_timeout=`, `?max_lifetime=`, and
 `?max=` (v1.4.4+), and PostgreSQL URLs libpq's `host`, `port`, `user`, `password`, `dbname`,
 `sslrootcert`, `sslcert`, `sslkey`, and `sslpassword` parameters, which 1.4.3 forwarded to the
-server and got refused. `tls.checkServerIdentity(hostname, cert)` replaces the hostname check on
-PostgreSQL, MySQL, and MariaDB and upgrades a lower SSL mode to `verify-full` (release notes):
+server and got refused.
+
+### TLS
+
+| Setting | Behaviour |
+|---|---|
+| `PGSSLMODE` (v1.4+) | Read from the environment; a `?sslmode=` in the URL wins. `PGSSLMODE=require` against a server without TLS fails instead of connecting in plaintext |
+| `sslmode=prefer` (v1.4.4+, release notes) | Falls back to plaintext against a server without TLS |
+| `tls: Bun.file("ca.pem")`, or `ssl:` (v1.4.3+, release notes) | The CA to verify against with `verify-full`, same as `tls: { ca: Bun.file("ca.pem") }` -- the shorthand for an RDS or Cloud SQL bundle |
+| `tls.checkServerIdentity(hostname, cert)` (release notes) | Replaces the hostname check on PostgreSQL, MySQL, and MariaDB and upgrades a lower SSL mode to `verify-full` |
 
 ```typescript
 const PINNED = "AB:CD:..."   // SHA-256 fingerprint of the expected server certificate
@@ -248,11 +170,14 @@ user.firstName
 |---|---|---|---|
 | `Date` | Instant for `timestamp` / `timestamptz`; ISO 8601 for `date`, `time`, `text` | `DATETIME` in UTC | Not supported -- pass `date.toISOString()` or `date.getTime()` |
 | Plain object | JSON | JSON | Not supported -- pass `sql.json(value)` |
-| `Array` | Array literal for built-in array types (v1.4.4+); JSON for `json` / `jsonb` | JSON | Not supported -- pass `sql.json(value)` |
+| `Array` | Array literal for built-in array types (v1.4.4+, release notes); JSON for `json` / `jsonb` | JSON | Not supported -- pass `sql.json(value)` |
 | `Int32Array` | Like an `Array` of its numbers; its bytes for `bytea` | Its bytes | `BLOB` with its bytes |
 | `Buffer`, `ArrayBuffer`, `DataView`, every other typed array | `bytea` -- wrap a `Float32Array`, `Float64Array`, or `BigInt64Array` in `sql.array()` for an array column | Binary | `BLOB` |
 | `string` | A JSON string for `json` / `jsonb`; as is otherwise | As is | `TEXT` |
 | `null`, `undefined` | `NULL` | `NULL` | `NULL` |
+
+PostgreSQL `bytea` takes binary values only: a `number[]`, a plain object, or a `Date` throws
+`TypeError` (v1.4.3+, release notes; it silently stored an empty `bytea` before).
 
 On PostgreSQL with prepared statements, pass the object itself to a `json` / `jsonb` column, not
 `JSON.stringify(object)` -- a string is stored as a JSON string. `sql.json(value)` (v1.4.4+)
@@ -263,6 +188,7 @@ stores any value as JSON on every adapter, the way to store a number, boolean, o
 await sql`INSERT INTO settings (data) VALUES (${sql.json(42)})`      // 42
 await sql`INSERT INTO settings (data) VALUES (${sql.json("dark")})`  // "dark"
 await sql`INSERT INTO settings (data) VALUES (${sql.json(null)})`    // JSON null
+await sql`SELECT * FROM users WHERE id = ANY(${[1, 2, 3]})`          // PostgreSQL: arrays bind to array types
 await sql`INSERT INTO people ${sql({ moods: sql.array(["ok", "happy"], "mood") })}`  // enum[]: name the type
 ```
 
@@ -271,6 +197,22 @@ Bun reads parameters when it sends the query, not when the template is evaluated
 
 An empty list matches nothing: `WHERE id IN ${sql([])}` becomes `IN (NULL)` on PostgreSQL and
 MySQL (1.4.3: a syntax error there), and `IN ()` on SQLite -- where `NOT IN ()` matches every row.
+
+## Values Read Back
+
+| Column or value | Comes back as |
+|---|---|
+| MySQL / MariaDB `DATETIME`, `TIMESTAMP` | Decoded as UTC, so a written `Date` round-trips (v1.4+; shifted by the host's UTC offset before) |
+| MariaDB 10.5+ `JSON`, `JSON_OBJECT()`, `JSON_EXTRACT()` | Parsed objects -- no `JSON.parse()` (v1.4+; JSON text before) |
+| PostgreSQL `timestamp` through `.simple()` | Decoded as UTC (v1.4+) |
+| PostgreSQL `infinity` / `-infinity` date or timestamp | The numbers `Infinity` / `-Infinity`, not a `Date` -- check before calling `Date` methods (v1.4+) |
+| PostgreSQL array types, `uuid[]`, `int4range[]`, `tsvector[]` included | Arrays (35 more types in v1.4.4, release notes; `"{...}"` strings before) |
+| PostgreSQL: a JS integer from 2^51 to 2^53 - 1 | Sent as `int8`; comes back as a string (v1.4.4+, release notes) |
+| PostgreSQL `numeric(p, s)` zero | `"0.0000"`, not `"0"`, through prepared statements (v1.4.3+, release notes) |
+
+A value the client cannot decode (a multidimensional array, MariaDB `JSON` that `JSON.parse`
+refuses) rejects only its query (v1.4.3+, release notes). A write with `RETURNING` may already be
+stored when its decode fails -- do not retry it blindly; cast the column to `text` or use `.raw()`.
 
 ## Insert, Update, Delete
 
@@ -329,6 +271,13 @@ await sql.begin(async (tx) => {
 // Automatically committed on success, rolled back on error
 ```
 
+- **On PostgreSQL, catching a failed query in the callback does not save the transaction**:
+  `sql.begin()` still rejects with `ERR_POSTGRES_COMMIT_ROLLED_BACK`, and nothing is committed
+  (v1.4.3+, release notes). Let errors propagate, or use `tx.savepoint()` for the step that may fail.
+- On SQLite a second `sql.begin()` waits its turn instead of failing with `cannot start a
+  transaction within a transaction`, and a failed `COMMIT` no longer leaves the transaction open
+  (v1.4.4+, release notes).
+
 ### Savepoints
 
 ```typescript
@@ -349,7 +298,11 @@ await sql.begin(async (tx) => {
 
 ## Connection Pool
 
-Connections are created lazily and reused automatically.
+Connections are created lazily and reused automatically. As of v1.4.4 (release notes):
+`sql.begin()` and `sql.reserve()` waiters are served in FIFO order, sockets use 60 s TCP keepalive,
+`idleTimeout` / `maxLifetime` let a busy, reserved, or in-transaction connection finish first, and
+under `bun --hot` a `new SQL()` with the same settings reuses the previous module's connections,
+keeping session state (`SET`, temp tables) and running `onconnect` again.
 
 ```typescript
 const db = new SQL("postgres://...")  // No connections created yet
@@ -418,6 +371,10 @@ const db = new SQL({
 })
 ```
 
+For PgBouncer transaction pooling, construct with `new Bun.SQL({ prepare: false })` -- since
+v1.3.11 Bun sends each such query's Parse+Bind+Execute as one atomic batch, so PgBouncer can
+no longer split it across connections and return the wrong result.
+
 ## Result Metadata (v1.4.4+)
 
 The array a query resolves to carries `count`, `command`, `lastInsertRowid`, and `affectedRows`
@@ -454,7 +411,8 @@ await query   // rejects: canceling statement due to user request
 | Not sent yet | Never runs; `ERR_POSTGRES_QUERY_CANCELLED` | Never runs; `ERR_MYSQL_QUERY_CANCELLED` | Never runs; `ERR_SQLITE_QUERY_CANCELLED` |
 | Running on the server | Bun opens a second connection to cancel it; rejects with the server's error (`errno` `"57014"`) | Runs to the end and settles with its result | Runs inside the call that starts it; cannot be cancelled |
 
-An `ERR_POSTGRES_QUERY_CANCELLED` without a `hint` never reached the server and is safe to retry.
+The PostgreSQL and MySQL columns are release notes, not checked against a server. An
+`ERR_POSTGRES_QUERY_CANCELLED` without a `hint` never reached the server and is safe to retry.
 `cancel()` existed on 1.4.3 but did nothing; a query cancelled before it was sent never settled.
 
 A query started with `.execute()` and never awaited loses some failures silently -- add a
@@ -469,7 +427,7 @@ sql`UPDATE stats SET hits = hits + 1`.catch(err => console.error(err))
 `query.writable()` feeds `COPY ... FROM STDIN` and `query.readable()` reads `COPY ... TO STDOUT`,
 both as web streams with backpressure, carrying raw bytes in the statement's format (`text`,
 `csv`, or `binary`). Memory stays flat whatever the table size (release notes: 1,000 MiB at
-255 MiB/s with a 59 MiB peak RSS).
+255 MiB/s with a 59 MiB peak RSS). This section is release notes, not checked against a server.
 
 ```typescript
 // Load a CSV file into a table
