@@ -8,7 +8,7 @@ A non-draft PR on an auto-review repo starts round 1 at creation, so right after
 
 | Host allows | Wait with | Before the turn ends |
 |---|---|---|
-| Polling | The `tick` loop (`bot-review-loop.md`, The Loop) | Nothing extra -- the loop processes the round |
+| Polling | The Loop (`bot-review-loop.md`): `tick`, or `wait` until a request is approved | Nothing extra -- the loop processes the round |
 | No self-polling, but the user's standing consent | One background `wait`, plus the monitor where the consent names it | Start the wait, and the monitor where named, without asking; say the round is being waited on |
 | A PR monitor, no self-polling, no consent | The monitor (Claude Code desktop app: Auto-fix) | Ask the user to switch it on, with its blind spots and the fallback (below) |
 | Neither | Nothing in the session | Say the round is pending and unprocessed, and that re-invoking `/git-pr` after it lands processes it |

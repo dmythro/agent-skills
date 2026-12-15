@@ -75,8 +75,8 @@ elif [ "${1:-}" = coderabbit ]; then
   #       "Action performed / Review triggered."        -> accepted and running: poll, do not re-request
   #       "Action not completed / Review rate limited." -> bounced, with a "Next review available
   #         in: N minutes" window. A bounced request is NEVER queued: when the window reopens,
-  #         nothing runs until a fresh trigger is posted -- schedule the re-trigger at window
-  #         + 1-2 min slack, then read ITS ack too. The re-trigger after a bounce must be
+  #         nothing runs until a fresh trigger is posted -- schedule the re-trigger at
+  #         BOT_WAIT_UNTIL (window + 60 s), then read ITS ack too. The re-trigger after a bounce must be
   #         "@coderabbitai full review": the bounce still marked the commits as reviewed, so a
   #         plain "review" answers "Review finished." without reviewing anything. A bounce costs
   #         nothing (it consumes no review and moves no deadline -- capacity is set by earlier
