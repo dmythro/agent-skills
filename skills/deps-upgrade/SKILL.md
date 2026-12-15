@@ -43,7 +43,7 @@ The `packageManager` field wins where it and the lockfile disagree -- it is what
 
 ```bash
 bun pm pkg get packageManager 2>/dev/null       # no bun: node -p "require('./package.json').packageManager || 'unset'"
-ls bun.lock bun.lockb package-lock.json pnpm-lock.yaml yarn.lock deno.lock 2>/dev/null
+ls bun.lock bun.lockb package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock deno.lock 2>/dev/null
 ls bunfig.toml .yarnrc.yml 2>/dev/null           # bunfig.toml marks bun; .yarnrc.yml marks yarn berry
 ```
 
@@ -53,7 +53,7 @@ ls bunfig.toml .yarnrc.yml 2>/dev/null           # bunfig.toml marks bun; .yarnr
 | `pnpm-lock.yaml` | pnpm |
 | `yarn.lock` + `.yarnrc.yml` | yarn berry (v2+) |
 | `yarn.lock`, no `.yarnrc.yml` | yarn classic (v1) -- a different CLI (`references/package-managers.md`, Yarn Classic) |
-| `package-lock.json` | npm |
+| `package-lock.json` or `npm-shrinkwrap.json` | npm |
 | `deno.lock`, no npm lockfile | Deno: none of the four columns apply, the phases still do (`references/package-managers.md`, Deno). Say so rather than guessing a manager |
 
 In a monorepo, every workspace `package.json` enters the delta and every command needs its recursive or filtered form (`references/package-managers.md`, Workspaces).
@@ -66,7 +66,7 @@ Nothing else is trustworthy until this is exact.
 git diff HEAD -- package.json '**/package.json'      # declared changes, root and workspaces
 git diff HEAD -- bun.lock                            # resolved changes, transitive bumps included (or the project's lockfile)
 git diff origin/main...HEAD -- package.json '**/package.json' bun.lock   # already committed on a branch
-bun install --frozen-lockfile --dry-run              # the tree matches the lockfile (Bun >= 1.4.4: no scripts)
+bun install --frozen-lockfile --dry-run              # the tree matches the lockfile; before Bun 1.4.4 it runs lifecycle scripts: ask first
 ```
 
 What the other managers' lockfile checks write, and what a failure means: `references/package-managers.md`, Frozen Install and Drift. `bun.lockb` gives no readable diff: same file, Binary Lockfile.

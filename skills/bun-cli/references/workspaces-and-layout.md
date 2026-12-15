@@ -8,8 +8,9 @@
 ## Workspace Commands
 
 ```bash
-bun --filter 'pkg-name' install     # Install in specific workspace
-bun --filter 'pkg-name' add dep     # Add dep to specific workspace
+bun install --filter 'pkg-name'     # Install in specific workspace
+bun add --filter 'pkg-name' dep     # Add dep to specific workspace (the flag goes after a
+                                    # package-manager command: `bun --filter x add` runs a script)
 bun --filter '*' run build          # Run in all workspaces
 bun --filter './apps/*' run dev     # Run with glob pattern
 bun --filter '!pkg-name' test       # Exclude specific workspace
@@ -84,7 +85,7 @@ changes an existing project's `node_modules` layout. Migrating from pnpm yields
 ```bash
 bun install --linker isolated
 bun install --linker hoisted
-bun --filter 'my-package' add missing-dep   # fix an undeclared import
+bun add --filter 'my-package' missing-dep   # fix an undeclared import
 ```
 
 ```toml
