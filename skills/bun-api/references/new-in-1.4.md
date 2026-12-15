@@ -27,7 +27,7 @@ changed under existing code is in `migration-1.4.md` (1.4.0) and the per-release
 | `Bun.FetchSession` (v1.4.3+) | Per-client TLS, proxy, and keep-alive settings with a private pool; replaces `undici` `Agent` / `dispatcher` | `runtime/networking/fetch.mdx` |
 | `fetch(url, { proxy: false })`, `respectNoProxy` (v1.4.3+) | Skipping the proxy environment for one request, or ignoring `NO_PROXY` for an explicit proxy | `runtime/networking/fetch.mdx` |
 | `Bun.ModuleGraph` (v1.4.3+, experimental) | Many instances of one app in one process, each with fresh module state and its own timers and I/O; not a sandbox | `runtime/module-graph.mdx` |
-| `--disallow-code-generation-from-strings[=strict]` (v1.4.3+) | Making `eval()` / `new Function()` -- and with `=strict`, `node:vm` and `data:` imports -- throw `EvalError` | `runtime/code-generation-from-strings.mdx` |
+| `--disallow-code-generation-from-strings[=strict]` (v1.4.3+) | Making `eval()` / `new Function()` -- and with `=strict`, `node:vm` and imports of code from `data:` / `blob:` URLs (data such as JSON still loads) -- throw `EvalError` | `runtime/code-generation-from-strings.mdx` |
 | `new CompressionStream(format, { level })` (v1.4.3+) | Trading ratio for speed on streamed bodies | no docs page -- see `bun-types/globals.d.ts` |
 | `If-Range` in `Bun.serve` (v1.4.3+) | Resumable downloads that restart in full when the file changed | `runtime/http/routing.mdx` |
 | `Bun.secrets.set({ persist: "local" })` (v1.4.3+) | Keeping a Windows credential on this machine instead of roaming with the account | `runtime/secrets.mdx` |

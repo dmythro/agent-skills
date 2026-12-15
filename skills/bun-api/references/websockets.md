@@ -7,11 +7,14 @@
 ## Server: Upgrade and Handlers
 
 ```typescript
+const ORIGINS = new Set(['https://app.example.com'])
+
 const server = Bun.serve({
   fetch(req) {
     const url = new URL(req.url)
 
     if (url.pathname === '/ws') {
+      if (!ORIGINS.has(req.headers.get('origin') ?? '')) return new Response('Forbidden', { status: 403 })
       const upgraded = server.upgrade(req, {
         data: { userId: url.searchParams.get('id') },
       })
@@ -23,13 +26,15 @@ const server = Bun.serve({
   },
 
   websocket: {
+    data: {} as { userId: string | null },  // types ws.data
     open(ws) {
+      ws.binaryType = 'uint8array'  // 'nodebuffer' (default) | 'arraybuffer' | 'uint8array' | 'blob' (v1.4.1+)
       console.log('Connected:', ws.data.userId)
       ws.subscribe('chat')          // Join a pub/sub topic
     },
 
     message(ws, message) {
-      // Broadcast to all subscribers
+      // Every subscriber but `ws` (unless `publishToSelf: true`); `server.publish()` reaches all
       ws.publish('chat', `${ws.data.userId}: ${message}`)
     },
 
@@ -52,14 +57,13 @@ const server = Bun.serve({
     idleTimeout: 120,                     // seconds (default: 120); 0 = never (fixed in 1.4.4)
     backpressureLimit: 1024 * 1024,       // 1 MB
     perMessageDeflate: true,              // Compression
-    binaryType: 'nodebuffer',             // 'nodebuffer' (default) | 'arraybuffer' | 'uint8array' | 'blob' (v1.4.1+)
   },
 })
 ```
 
-**Check `Origin` before `server.upgrade()`.** The same-origin policy does not apply to WebSocket
-handshakes, so a page on another site can open a socket that carries your user's cookies
-(cross-site WebSocket hijacking). Reject origins outside an allowlist with `403` first.
+**Check `Origin` before every `server.upgrade()`.** The same-origin policy does not apply to
+WebSocket handshakes, so without the check a page on another site can open a socket that carries
+your user's cookies (cross-site WebSocket hijacking).
 
 ### Pausing a Fast Client (v1.4.4+)
 
@@ -70,6 +74,7 @@ const sink = createWriteStream('./uploads.log')   // write() returns false when 
 
 Bun.serve({
   fetch(req, server) {
+    if (!ORIGINS.has(req.headers.get('origin') ?? '')) return new Response('Forbidden', { status: 403 })
     if (server.upgrade(req)) return
     return new Response('Upgrade required', { status: 426 })
   },
@@ -190,7 +195,8 @@ const ws = new WebSocket('wss://example.com', {
 
 `import { WebSocket, WebSocketServer } from "ws"` loads Bun's built-in implementation, which 1.4.4
 rewrote as a port of npm `ws` 8.22.0 over the native client and server. Code written for `ws` on
-Node now behaves the same:
+Node now behaves the same, except that `generateMask` and `allowSynchronousEvents` are accepted and
+ignored, and `Sender` / `Receiver` throw `Not supported yet in Bun` (1.4.5 source):
 
 ```typescript
 import { WebSocket, createWebSocketStream } from 'ws'

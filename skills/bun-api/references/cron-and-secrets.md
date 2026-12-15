@@ -107,7 +107,7 @@ macOS, libsecret on Linux, Credential Manager on Windows. Experimental -- the AP
 import { secrets } from "bun"
 
 await secrets.set({ service: "my-cli", name: "github-token", value: token })
-const token = await secrets.get({ service: "my-cli", name: "github-token" })  // string | null
+const stored = await secrets.get({ service: "my-cli", name: "github-token" })  // string | null
 const removed = await secrets.delete({ service: "my-cli", name: "github-token" })  // boolean
 ```
 

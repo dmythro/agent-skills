@@ -66,16 +66,10 @@ Parameters are automatically escaped -- **never use string interpolation** for v
 ## Explicit Connection
 
 ```typescript
-// PostgreSQL
 const pg = new SQL("postgres://user:pass@localhost:5432/mydb")
-
-// MySQL
 const mysql = new SQL("mysql://user:pass@localhost:3306/mydb")
-
-// SQLite
 const sqlite = new SQL("sqlite://myapp.db")
 
-// With options
 const db = new SQL({
   url: "postgres://user:pass@localhost:5432/mydb",
   max: 20,
@@ -268,12 +262,13 @@ await sql.begin(async (tx) => {
     INSERT INTO audit_log (action, user_id) VALUES ('created', ${user.id})
   `
 })
-// Automatically committed on success, rolled back on error
+// Commits on success, rolls back on error
 ```
 
 - **On PostgreSQL, catching a failed query in the callback does not save the transaction**:
   `sql.begin()` still rejects with `ERR_POSTGRES_COMMIT_ROLLED_BACK`, and nothing is committed
-  (v1.4.3+, release notes). Let errors propagate, or use `tx.savepoint()` for the step that may fail.
+  (v1.4.3+, release notes). Let errors propagate, or run the step that may fail in a caught
+  `tx.savepoint()` (below).
 - On SQLite a second `sql.begin()` waits its turn instead of failing with `cannot start a
   transaction within a transaction`, and a failed `COMMIT` no longer leaves the transaction open
   (v1.4.4+, release notes).
@@ -283,15 +278,12 @@ await sql.begin(async (tx) => {
 ```typescript
 await sql.begin(async (tx) => {
   await tx`INSERT INTO users (name) VALUES (${"Alice"})`
-
-  await tx.savepoint(async (sp) => {
-    await sp`UPDATE users SET status = 'active'`
-    if (someCondition) {
-      throw new Error("Rollback to savepoint")
-    }
-  })
-
-  // Continues even if savepoint rolled back
+  try {
+    await tx.savepoint(async (sp) => {
+      await sp`UPDATE users SET status = 'active'`
+      if (someCondition) throw new Error("Rollback to savepoint")
+    })
+  } catch {}  // only the savepoint rolled back; uncaught, the rejection rolls back everything
   await tx`INSERT INTO audit_log (action) VALUES ('user_created')`
 })
 ```
