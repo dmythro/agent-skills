@@ -4,20 +4,11 @@ How to get from a package name and a version range to the breaking changes, migr
 
 ## Budget First
 
-Release-note retrieval is the most expensive phase of a validation. Spend it by risk tier from the delta:
-
-| Tier | Packages | Depth |
-|------|----------|-------|
-| 1 | Majors, `0.x` minors, framework and ORM/CMS packages | Every version crossed, full body |
-| 2 | Minors on direct runtime dependencies | Grep the bodies for `BREAKING`, `deprecat`, `removed`, `migrat`, `renamed` |
-| 3 | Patches on direct dependencies | Only if a gate fails or an advisory is involved |
-| 4 | Transitive-only bumps | None. Confirm no major was crossed and move on |
-
-State in the report which tiers were read. A validation that silently skipped tier 3 reads identical to one that covered everything.
+Release-note retrieval is the most expensive phase of a validation. Spend it by the tier each change earned in `SKILL.md`, Phase 0 -- notes for every transitive patch burn context and bury the findings that matter -- and say in the report which tiers were read (`SKILL.md`, Critical Rule 9).
 
 ## Step 1: Enumerate the Versions Crossed
 
-Notes for the target version alone are not enough -- a breaking change shipped mid-range stays broken.
+Every version crossed, not just the target (`SKILL.md`, Critical Rule 7):
 
 ```bash
 # bun -- Bun.semver is built in
@@ -35,7 +26,7 @@ yarn npm info <pkg> -f versions --json | jq -r '.versions[]' | xargs yarn dlx se
 
 Version lists come back unsorted, so filter *and* sort. Semver ranges exclude prereleases unless the range names one, which drops canaries and rc builds without extra work.
 
-Quote any range passed to a manager so the shell does not consume the comparison operators. And note that `bun info '<pkg>@<range>' version` and `pnpm view '<pkg>@<range>' version` do **not** enumerate -- they resolve to the single highest match, hiding every version in between.
+Quote any range passed to a manager so the shell does not consume the comparison operators. **Only npm enumerates a range directly:** `bun info '<pkg>@<range>' version` and `pnpm view '<pkg>@<range>' version` resolve to the single highest match (`bun info 'graphql@16' version` returns `16.14.2`), silently hiding every version in between.
 
 Pair with publish dates when the timeline matters:
 
@@ -48,6 +39,7 @@ bun info <pkg> time --json | jq -r 'to_entries | map(select(.key | test("^[0-9]"
 
 ```bash
 bun info <pkg> repository                       # {"type":"git","url":"git+https://github.com/owner/repo.git"}
+bun info <pkg> homepage                         # docs site, where upgrade guides live
 npm view <pkg> repository.url homepage --json   # npm
 pnpm view <pkg> repository.url homepage --json  # pnpm
 yarn npm info <pkg> -f repository,homepage --json  # yarn
@@ -73,11 +65,13 @@ Source order, cheapest first.
 awk '/^#+ +\[?16\.9/,/^#+ +\[?16\.8/' node_modules/<pkg>/CHANGELOG.md 2>/dev/null
 ```
 
-Always try first, but expect misses: many popular packages ship no changelog in the tarball at all.
+Always try first, but expect misses: many popular packages ship no changelog in the tarball, and some none at the monorepo root either -- GitHub releases are then the only source, and for a few packages the docs site is.
 
 **Do not truncate with `head` before searching.** Changelogs are newest-first, so a fixed cut reads the most recent entries and stops -- which is backwards when the upgrade spans older versions, and it drops the breaking change silently rather than reporting that it looked. Bound the *output* (the matches), never the *input* (the content searched).
 
 ### GitHub releases (primary)
+
+`gh` ships with no package manager and needs auth for release reads: check `command -v gh` first, and without it fall back to WebFetch on the releases page.
 
 ```bash
 gh release list --repo <owner>/<repo> --limit 100 --exclude-pre-releases

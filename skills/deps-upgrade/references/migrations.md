@@ -1,11 +1,11 @@
 # Migrations and Codemods
 
-Release notes bury migration requirements in prose, and the two kinds fail in opposite ways. Both must be reported; neither runs without explicit approval.
+Release notes bury migration requirements in prose, and the two kinds fail in opposite ways. Both must be reported; neither runs without explicit approval (`SKILL.md`, Critical Rule 6).
 
 | Kind | What it changes | How it fails | Reversible |
 |------|-----------------|--------------|------------|
-| **Code migration** | Source, config, imports, API calls | Loudly -- build or typecheck breaks immediately | Yes, via git |
-| **Schema / data migration** | Database structure or stored content | Silently in development, destructively in production | Only with a written-down rollback |
+| **Code migration** | Source, config, imports, API calls -- codemods, renamed APIs, moved or reshaped config | Loudly -- build or typecheck breaks immediately | Yes, via git |
+| **Schema / data migration** | Database structure or stored content -- ORM or CMS model changes needing a generated migration committed and applied in a specific order relative to the deploy | Silently in development, destructively in production | Only with a written-down rollback |
 
 A code migration missed costs an afternoon. A schema migration missed, or applied in the wrong order relative to a deploy, costs data.
 
