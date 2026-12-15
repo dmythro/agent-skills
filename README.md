@@ -14,6 +14,7 @@ A collection of agent skills for [OpenCode](https://opencode.ai), [Claude Code](
 | `git-ci` | CI/CD status queries for GitHub Actions (gh) and GitLab CI (glab) | `bunx skills add dmythro/agent-skills --skill git-ci` <br> `npx skills add dmythro/agent-skills --skill git-ci` |
 | `git-project` | GitHub Projects (v2) setup + management: epics with native sub-issues, board Status flow, Project priorities, native issue Types, milestone scoping, Epic/Upcoming roadmap views, team access grants | `bunx skills add dmythro/agent-skills --skill git-project` <br> `npx skills add dmythro/agent-skills --skill git-project` |
 | `deps-upgrade` | Dependency upgrade validation for bun/npm/pnpm/yarn: delta from git, peer and engine conflicts, release notes, breaking changes, migrations and codemods, held-back package analysis, verification gates | `bunx skills add dmythro/agent-skills --skill deps-upgrade` <br> `npx skills add dmythro/agent-skills --skill deps-upgrade` |
+| `agent-setup` | One rules file linked into every coding agent's global instructions (Claude Code, Codex, opencode, Gemini CLI, Antigravity), one skills install, size budgets, cheaper models for sub-agents | `bunx skills add dmythro/agent-skills --skill agent-setup` <br> `npx skills add dmythro/agent-skills --skill agent-setup` |
 
 ## Tool Versions
 
@@ -27,6 +28,7 @@ The CLI version each skill was last verified against. A newer installed version 
 | `git-pr`, `git-ci` | GitLab CLI (`glab`) | not verified | -- |
 | `deps-upgrade` | bun / npm / pnpm / yarn | 1.3.14 / 11.19.0 / 11.21.0 / 4.18.0 | 2026-08-15 |
 | `deps-upgrade` | GitHub CLI (`gh`) | v2.107.0 | 2026-12-10 |
+| `agent-setup` | opencode | v2.5.1 (Codex, Gemini CLI, Antigravity: docs only) | 2026-12-15 |
 
 `git-commit` drives no CLI surface beyond plain `git`, so it carries no pin.
 
