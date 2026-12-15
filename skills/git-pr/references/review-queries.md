@@ -85,7 +85,8 @@ gh pr view --json files
 **GitLab:**
 ```bash
 glab mr diff
-glab api projects/{project_id}/merge_requests/{iid}/changes | jq '[.changes[] | {path:.new_path,added:.diff | split("\n") | map(select(startswith("+"))) | length,removed:.diff | split("\n") | map(select(startswith("-"))) | length}]'
+# overflow true: GitLab truncated the list -- report the counts as partial
+glab api projects/{project_id}/merge_requests/{iid}/changes | jq '{overflow, files: [.changes[] | {path:.new_path,added:.diff | split("\n") | map(select(startswith("+"))) | length,removed:.diff | split("\n") | map(select(startswith("-"))) | length}]}'
 ```
 
 ### Open PRs/MRs
@@ -120,11 +121,11 @@ glab api projects/{project_id}/merge_requests/{iid}/commits | jq '[.[] | {sha:.s
 | Delete source branch | `--delete-branch` | `--remove-source-branch` |
 | JSON output | `--json field1,field2` (filtered) | `-F json` (full resource) |
 | jq filtering | `--jq '.expr'` (native) | pipe to `\| jq '.expr'` |
-| Squash on create | `--squash` | `--squash-before-merge` |
-| GraphQL | `gh api graphql -f query='...'` | Not supported (REST only) |
+| Squash | at merge: `gh pr merge --squash` | at create: `glab mr create --squash-before-merge`; at merge: `glab mr merge --squash` |
+| GraphQL | `gh api graphql -f query='...'` | `glab api graphql -f query='...'` |
 | Thread resolution | GraphQL mutation | `PUT /discussions/:id` with `resolved=true` |
 | Approval model | Review states (APPROVED, CHANGES_REQUESTED) | Approval rules + approve/revoke |
-| Pagination | `--paginate` (subcommands + api) | `--paginate` (api only), `-P` (subcommands) |
+| Pagination | `--paginate` (api only), `--limit N` (subcommands) | `--paginate` (api only), `-p N` page and `-P N` per page (subcommands) |
 
 ## PR/MR Metadata
 

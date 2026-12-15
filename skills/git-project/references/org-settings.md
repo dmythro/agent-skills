@@ -31,7 +31,7 @@ It lands differently on two populations:
 - **Members and billing managers** without 2FA keep their membership but **lose access to org resources** until they enable it. They are not removed and need no re-invite.
 - **Outside collaborators** without 2FA **are removed** and lose repository access. An owner can reinstate them within three months once they enable 2FA.
 
-List both before flipping it (paginated, `access-and-roles.md`):
+List both before flipping it (paginated, `access-and-roles.md`), and warn the billing managers, whom neither lists (Settings > Billing and licensing > Additional billing details):
 
 ```bash
 gh api "orgs/<org>/members?filter=2fa_disabled" --paginate --jq '.[].login' --method GET               # locked out until they enable
