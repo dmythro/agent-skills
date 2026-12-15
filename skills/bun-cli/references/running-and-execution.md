@@ -43,7 +43,7 @@ bun run [flags] <script|file> [args...]
 | `--cwd path` | Set working directory |
 | `--filter pattern` | Run in specific workspace(s) |
 | `--if-present` | Don't error if script is missing |
-| `--fetch-preconnect url` | Open a connection to a URL while the code loads; there is no `--preconnect`, and `bun` ignores it silently |
+| `--fetch-preconnect url` | Open a connection to a URL while the code loads (not implemented on Windows); there is no `--preconnect`, and `bun` ignores it silently |
 | `--no-orphans` | Exit when the parent process dies, then SIGKILL every descendant (Linux/macOS, v1.3.14+) |
 
 ### Script Resolution Order

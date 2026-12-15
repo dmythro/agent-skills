@@ -85,9 +85,10 @@ repeat:
          CodeRabbit: another review bot active here? STOP this loop and rely on that one. At
          BOT_BOUNCES=3 (the fourth bounce in a row): STOP "four bounces in a row -- HEAD
          unreviewed; retrying is the user's call". Else `R bucket` once: a "Review
-         completed" on any open PR newer than this bounce means the bucket is open -- skip the
-         wait with `R rerequest <PR> full` (GATE first; a READ still answers 6 until the
-         deadline). An older one under a newer bounce proves nothing. Else `R sleep-until
+         completed" on any open PR newer than this bounce shows capacity came back, though that
+         PR may have used it: retry early only if `@coderabbitai reviews remaining?` (a comment,
+         write approval) confirms a slot, then READ once more -- on 6 `R rerequest <PR> full`
+         (GATE first), on 7 post nothing. An older one under a newer bounce proves nothing. Else `R sleep-until
          <BOT_WAIT_UNTIL>` in the BACKGROUND (slack included). The next READ posts a fresh FULL-review
          trigger (GATE first), unless the threads closed the round meanwhile (7); read its ack
          first. A repeat bounce means a short window, not a broken bot. No round consumed
@@ -137,7 +138,7 @@ A false line means the branch is not ready: keep working, or park the PR as a dr
 
 ## Findings That Never Become Threads (CodeRabbit)
 
-**Only the findings CodeRabbit posts inline become threads; the rest live in the review body** -- no thread, no resolve button, nothing in `reviewThreads` -- so a thread-only workflow drops them silently: the most common "you missed comments" failure. The completeness check: every body-only finding has a recorded verdict, and the top-level bot comments equal the reviews' inline count. Both layouts of the review body, the read-only call that counts them and the reconcile: `pr-comment-workflow.md`, Bot Findings That Are Not Threads.
+**Only the findings CodeRabbit posts inline become threads; the rest live in the review body** -- no thread, no resolve button, nothing in `reviewThreads` -- so a thread-only workflow drops them silently: the most common "you missed comments" failure. The completeness check: every body-only finding has a recorded verdict, and every inline finding the reviews list maps to a top-level bot comment or is triaged as body-only. Both layouts of the review body, the read-only call that counts them and the reconcile: `pr-comment-workflow.md`, Bot Findings That Are Not Threads.
 
 ## Fixes Confirmed in the Thread (CodeRabbit)
 
