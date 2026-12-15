@@ -30,10 +30,10 @@ bash {skill_dir}/scripts/agent-setup.sh status            # read-only: each agen
 bash {skill_dir}/scripts/agent-setup.sh link              # dry run: what --apply would move and link
 bash {skill_dir}/scripts/agent-setup.sh link --apply      # on the user's yes
 bunx skills add dmythro/agent-skills --list               # read-only: the skills on offer
-bunx skills add dmythro/agent-skills -g -s <names>        # the user's picks; shows the security audit, then asks
+bunx skills add dmythro/agent-skills -g -s <names>        # the user's picks, only on their yes
 ```
 
-**Skills install only on the user's yes, with the CLI's confirmation in front of them** -- never `-y` or `--all` on a first install: a skill is third-party instructions every agent then follows, and the prompt shows each one's security audit (skills.sh) before anything lands. Read a skill's SKILL.md before installing it.
+**Skills install only on the user's yes, after they have seen what they get**: a skill is third-party instructions every agent then follows. Inside an agent the CLI asks nothing -- it detects the agent and answers yes itself (skills v1.11.0) -- and it prints no audit while telemetry is off (`DO_NOT_TRACK`, `DISABLE_TELEMETRY`). So list the skills, show the user each pick's audit (`https://skills.sh/<owner>/<repo>/<skill>`) and its SKILL.md, then install only their picks; or give them the command to run in their own terminal, where the CLI shows the audit and asks.
 
 The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks another. Later: `bunx skills update -g`, which only refreshes installed skills. To check an agent loaded the rules, ask it what its global instructions say about one rule; that costs one short turn.
 
