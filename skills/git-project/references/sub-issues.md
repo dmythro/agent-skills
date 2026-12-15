@@ -1,38 +1,19 @@
 # Native Sub-Issues (Parent / Child)
 
-GitHub's roadmap tree is built from **native sub-issue links**, not markdown checklists. A `- [ ] #123` bullet renders a box but creates no structural link -- the Project, the issue's "Sub-issues" panel, and `Sub-issues progress` all read the native parent/child relationship. This is the single most common "looks done but the link was never made" miss.
+Beyond linking and moving (`SKILL.md`, Playbooks): unlinking, the REST and GraphQL fallbacks, reading an issue's parent, and the batch limit.
 
-## Native gh flags (gh >= 2.94 -- the default path)
-
-`gh issue create`/`edit` manage links directly, by issue **number or URL** -- no id lookups:
+## Unlink (gh >= 2.94)
 
 ```bash
-gh issue create --title "..." --parent <epic>              # born under the epic
-gh issue edit <epic> --add-sub-issue <c1> --add-sub-issue <c2>   # link existing (flag repeats)
-gh issue edit <child> --parent <newEpic>                   # move: REPLACES the old parent in one step
 gh issue edit <epic> --remove-sub-issue <child>            # unlink from this parent
 gh issue edit <child> --remove-parent                      # unlink from whatever its parent is
-```
-
-Two verified behaviors worth knowing:
-
-- **Both link flags re-parent implicitly.** `--parent <new>` on a child *and* `--add-sub-issue <child>` on a new epic each replace an existing parent -- no unlink step needed.
-- **Multi-`--add-sub-issue` edits can partially fail** (`GraphQL: Failed to add sub-issue #N`) when links hit the sub-issue burst limit or a just-created issue hasn't settled. Re-running the same command is safe: already-linked children are unaffected.
-
-## Move between epics = re-parent (the trap)
-
-Moving an issue is **not** a body edit -- editing checklist bullets leaves the native parent unchanged, so the UI still nests it under the old epic:
-
-```bash
-gh issue edit <child> --parent <newEpic>
-# only now tidy any body bullets that referenced the old epic
 ```
 
 ## REST fallback (older gh, or scripting by database id)
 
 ### The database-id requirement
 
-The sub-issues REST API identifies the child by its **database `id`** (a large integer like `4573108877`), **not** its issue number and **not** its `node_id`. Always resolve it first:
+The sub-issues REST API identifies the child by its **database `id`** (a large integer like `4573108877`), **not** its issue number and **not** its `node_id` -- unlike the native `gh` flags, which take numbers or URLs. Always resolve it first:
 
 ```bash
 gh api repos/{owner}/{repo}/issues/<number> --jq .id --method GET     # -> 4573108877
@@ -84,8 +65,4 @@ gh api graphql -f query='mutation($p:ID!,$c:ID!){ addSubIssue(input:{issueId:$p,
 
 ## Batch limit
 
-Sub-issue mutations are rate/size limited to roughly **25 per request/burst** -- larger batches return `RESOURCE_LIMITS_EXCEEDED`. When wiring up a big epic, chunk the links into groups of ~25 and let each settle.
-
-## Why this matters
-
-Native links drive three things a checklist cannot: the Project's nesting/grouping, the `Sub-issues progress` bar, and roadmap rollups. Keep every issue homed under exactly one epic via these links, and the board and roadmap stay correct without manual bookkeeping.
+Sub-issue mutations are rate/size limited to roughly **25 per request/burst** -- larger batches return `RESOURCE_LIMITS_EXCEEDED`. When wiring up a big epic or migrating a repo, chunk the links into groups of ~25 and let each settle.
