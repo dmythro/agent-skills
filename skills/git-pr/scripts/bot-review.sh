@@ -300,7 +300,7 @@ bot_status() {
     [ -n "$chk" ] && { chk_at="${chk%%|*}"; chk_desc="${chk#*|}"; }
   fi
 
-  [ "${clean_head:-0}" -gt 0 ] && { echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (clean-review notice names HEAD; no review object expected)."; return 0; }
+  [ "${clean_head:-0}" -gt 0 ] && { BOT_BOUNCES=""; BOT_BOUNCE_AT=""; echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (clean-review notice names HEAD; no review object expected)."; return 0; }
 
   # 7) Fixes confirmed in the thread (BOT_CHAT_CONFIRM set): HEAD was not reviewed, but every
   #    thread of the newest review that OPENED bot threads was resolved BY THE BOT, after
@@ -379,7 +379,7 @@ bot_status() {
   # (clean_at > lim_at), so an ack that arrived after the window opened means the round ran
   # anyway -- checking it after the timer would report rate-limited on an already-clean HEAD
   # until an obsolete notice expired.
-  [ "${clean_at:-0}" -gt "${lim_at:-0}" ] && { echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (trigger ack covers HEAD; no review object expected)."; return 0; }
+  [ "${clean_at:-0}" -gt "${lim_at:-0}" ] && { BOT_BOUNCES=""; BOT_BOUNCE_AT=""; echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (trigger ack covers HEAD; no review object expected)."; return 0; }
   now="$(date +%s)"
   if [ -n "$lim_until" ] && [ "$now" -lt "${lim_until%.*}" ]; then
     BOT_WAIT_UNTIL="${lim_until%.*}"
