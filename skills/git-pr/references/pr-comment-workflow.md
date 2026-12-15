@@ -9,6 +9,8 @@ Opinionated workflow for handling review comments on both GitHub PRs and GitLab 
 
 This ordering matters: pushing fixes first ensures reviewers see the changes when they read replies. Never reply claiming "Fixed" before the fix is actually pushed.
 
+**On a PR you opened or were asked to handle, both phases run without asking** -- the commits, the round's one push to the PR's branch, the replies (SKILL.md, Critical Rule 7, which lists what still asks). Under a Code Review Policy of `PR review rounds: ask`, report the verdicts and ask before fixing.
+
 **Speed optimization**: Phase 1 fetching requires zero manual approvals (all commands are allowlisted read-only). Phase 2 combines all replies and all resolves into one command -- one approval for the entire phase.
 
 ## 1. Fetch Unresolved Review Threads

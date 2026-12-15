@@ -33,7 +33,7 @@ bunx skills add dmythro/agent-skills --list               # read-only: the skill
 bunx skills add dmythro/agent-skills -g -s <names>        # the user's picks, only on their yes
 ```
 
-**Skills install only on the user's yes, after they have seen what they get**: a skill is third-party instructions every agent then follows. Inside an agent the CLI asks nothing -- it detects the agent and answers yes itself (skills v1.11.0) -- and it prints no audit while telemetry is off (`DO_NOT_TRACK`, `DISABLE_TELEMETRY`). So list the skills, show the user each pick's audit (`https://skills.sh/<owner>/<repo>/<skill>`) and its SKILL.md, then install only their picks; or give them the command to run in their own terminal, where the CLI shows the audit and asks.
+**Skills install only on the user's yes, after they have seen what they get**: a skill is third-party instructions every agent then follows. Inside an agent the CLI asks nothing -- it detects the agent and answers yes itself (skills v1.11.0) -- and it prints no audit while telemetry is off (`DO_NOT_TRACK`, `DISABLE_TELEMETRY`). So list the skills and show the user each pick's audit (`https://skills.sh/<owner>/<repo>/<skill>`) and its SKILL.md first, whichever way it installs; then install only their picks, or give them the command for their own terminal.
 
 The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks another. Later: `bunx skills update -g`, which only refreshes installed skills. To check an agent loaded the rules, ask it what its global instructions say about one rule; that costs one short turn.
 
