@@ -1,11 +1,11 @@
 ---
 name: git-commit
 description: >-
-  Conventional Commits format for git commits and PR/MR titles. Type prefixes,
-  scope rules, breaking change syntax, and commit message structure.
-  Use when committing changes, writing commit messages, creating PR/MR titles,
-  or formatting squash merge messages.
-  Not for PR workflows (git-pr), CI/CD status (git-ci), or git branch management
+  Conventional Commits for every commit message and PR/MR title: types,
+  scopes, breaking changes, the body. Use whenever committing, writing or
+  amending a commit message, titling a PR or MR, or writing a squash-merge
+  message. Not for PR workflows (git-pr), CI status (git-ci) or branch
+  management
 ---
 
 # Conventional Commits

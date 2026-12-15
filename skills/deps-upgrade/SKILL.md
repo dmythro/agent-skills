@@ -1,16 +1,13 @@
 ---
 name: deps-upgrade
 description: >-
-  Validate JavaScript/TypeScript dependency upgrades after an interactive or
-  manual update. Establish the real delta from git, detect peer/engine/type
-  conflicts, extract breaking changes, migrations and adoptable features from
-  release notes, assess held-back or seemingly unused packages, and run
-  verification gates. Covers bun, npm, pnpm and yarn. Use when packages were
-  just upgraded and need validating, when deciding whether a held-back package
-  can move, when asking why a dependency is present at all, or when checking
-  release notes for breaking changes and migration steps. Not for picking and
-  applying upgrades autonomously, bun CLI usage (bun-cli), or non-JavaScript
-  package ecosystems
+  Validate JavaScript/TypeScript dependency upgrades (bun, npm, pnpm, yarn):
+  the real delta from git, peer, engine and type conflicts, breaking changes
+  and migrations from release notes, held-back or unused packages,
+  verification gates. Use right after packages were upgraded, when deciding
+  whether a held-back package can move, or when asking why a dependency
+  exists. Not for choosing upgrades autonomously, bun CLI usage (bun-cli) or
+  other ecosystems
 ---
 
 # Dependency Upgrade Validation

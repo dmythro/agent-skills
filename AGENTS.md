@@ -4,11 +4,10 @@ Guidelines for AI agents working in this repository.
 
 ## Repository Overview
 
-This is a **documentation-only repository** containing agent skills -- structured
-Markdown reference documents designed to be installed into AI coding agents
-(OpenCode, Claude Code, Copilot, etc.) via the [skills.sh](https://skills.sh)
-ecosystem. There is no application code, no build system, no dependencies, and
-no tests.
+This repository holds agent skills -- structured Markdown references, plus the
+scripts a skill runs, installed into AI coding agents (OpenCode, Claude Code,
+Copilot, etc.) via the [skills.sh](https://skills.sh) ecosystem. There is no
+build system and no dependencies.
 
 ### Structure
 
@@ -19,17 +18,20 @@ skills/
     references/
       <topic>.md          # Deep-dive reference documents
       allowlist.md        # Tool permission patterns (optional)
+    scripts/
+      <name>.sh           # Code the agent runs by path instead of reading (optional)
+evals/
+  <skill-name>.md         # Probes: prompts and the behaviour they must produce (not installed)
 ```
 
 Current skills: `bun-api`, `bun-cli`, `git-commit`, `git-pr`, `git-ci`, `git-project`, `coderabbit`, `deps-upgrade`.
 
 ## Build / Lint / Test Commands
 
-There are none. This repository contains only Markdown files. No `package.json`,
-no CI/CD, no linter configuration, no test runner.
-
-To validate changes, manually review Markdown rendering. If adding links,
-verify they point to valid targets.
+There are none: no `package.json`, no CI/CD, no linter configuration, no test
+runner. Validate Markdown by reading it and checking that every link and
+`references/*.md` path exists. Validate a script with `bash -n`, `shellcheck`
+where installed, and by running its read-only commands against real data.
 
 ## Content Style Guidelines
 
@@ -47,9 +49,12 @@ description: >-
 ```
 
 - `name`: kebab-case, matches the directory name
-- `description`: concise, plain text, no trailing period. Use YAML `>-` (folded
-  scalar) for multi-line. Include trigger guidance (when to use / not use) since
-  skills.sh uses this field for auto-loading decisions
+- `description`: plain text, no trailing period, at most 500 characters. Use
+  YAML `>-` (folded scalar) for multi-line. Agents read every installed skill's
+  description at the start of each session and choose skills from it, so it is
+  both the trigger and a cost paid every session: say what the skill covers,
+  then "Use when" with the tasks that should load it, then "Not for" with the
+  neighbouring skill. Name tasks, not every API or flag the skill mentions
 
 ### Document Structure
 
@@ -77,6 +82,39 @@ description: >-
   optional "Alternative: Strict Exact Patterns", and "Not Included" (manual approval)
 - JSON code blocks with `Bash(command:*)` permission patterns
 - "Not Included" section explaining what requires manual approval and why
+
+## Context Budget
+
+A skill is paid for in context: the description every session, `SKILL.md`
+whenever the skill loads, a reference when the task needs it. Keep each layer
+within budget:
+
+- **`SKILL.md`**: under 500 lines and about 5K tokens (~20 KB); aim for 15 KB.
+  It holds the rules and the everyday commands, and says which reference to
+  read for what. Detail, evidence and rare cases go to references.
+- **References**: split by topic so one task loads one file; under ~20 KB each.
+- **Each fact once.** State it in its home section and cross-reference it
+  elsewhere -- a rule repeated in Critical Rules, a topic section and Key
+  Gotchas costs three times and drifts apart.
+- **Code an agent runs belongs in `scripts/`**, not in a code fence it must
+  read and retype into every shell call.
+- **Smaller must still work.** A skill with probes in `evals/` keeps passing
+  them: run them before and after a change, and ship the change only when the
+  answers are as good as before.
+
+## Scripts
+
+- Run by path: `bash <skill-dir>/scripts/<name>.sh` -- don't rely on the
+  executable bit surviving installation.
+- Portable shell: macOS `/bin/bash` 3.2 (no associative arrays, `mapfile` or
+  `${x,,}`), and sourceable from zsh when the skill offers sourcing.
+- A usage block at the top (`--help`), the exit codes, and which commands
+  write. A usage error exits `64`.
+- Flags, not `VAR=` prefixes, for input: a prefix stops the command matching
+  allowlist patterns.
+- Prove a change by comparing the read-only commands' output and exit codes
+  before and after on real data; stub `gh` (or the tool) for commands that
+  write, so a test never posts anything.
 
 ## Formatting Conventions
 
@@ -175,7 +213,7 @@ State version differences, not just the latest behavior: where a release changed
    must not end with a period
 4. **Broken cross-references** -- verify `references/*.md` paths exist
 5. **Skipping heading levels** -- go H1 -> H2 -> H3, never skip
-6. **Including non-Markdown files** -- this repo is Markdown-only
+6. **Inline code agents must retype** -- a shell function an agent sources on every call belongs in `scripts/`
 7. **Forgetting README.md updates** -- every new skill needs a table entry, and every CLI re-verification updates the Tool Versions table
 
 ## License

@@ -1,11 +1,11 @@
 ---
 name: git-ci
 description: >-
-  CI/CD status queries for GitHub Actions (gh) and GitLab CI (glab). Check
-  pipeline status, failing jobs, workflow runs, job logs, and merge readiness.
-  Use when checking CI status, debugging build failures, viewing job logs, watching
-  pipeline progress, or configuring gh/glab CI read-only allowlists.
-  Not for PR workflows (git-pr), git commits (git-commit), or deploy/release ops
+  CI/CD status for GitHub Actions (gh) and GitLab CI (glab): pipeline and
+  workflow runs, failing jobs, logs, merge readiness. Use when checking CI,
+  debugging a failed build, reading job logs, watching a pipeline, or
+  configuring CI read-only allowlists. Not for PR workflows (git-pr),
+  commits (git-commit) or deploys and releases
 ---
 
 # CI/CD Status Queries
@@ -87,7 +87,7 @@ gh pr checks --json name,state,bucket,description --jq '.[] | select(.name|ascii
 
 On the legacy status, across 25 PRs of one account, 15 of 62 rounds came back `Review rate limited` -- a green check next to the CI jobs meaning nothing was reviewed, roughly a quarter of the time. The check run at least buckets those as `skipping`, but `gh pr checks` shows no `description` for a check run and lumps a refused review with a skipped one: only the summary line says which.
 
-`gh pr view --json statusCheckRollup` drops the verdict on both surfaces (a `StatusContext` has no description, a `CheckRun` only its conclusion), so avoid it for bot checks. Handling the rate-limited case (windows, re-triggers, the review loop, and `bot_check`, which reads both surfaces) is the `git-pr` skill's `references/bot-review-loop.md`.
+`gh pr view --json statusCheckRollup` drops the verdict on both surfaces (a `StatusContext` has no description, a `CheckRun` only its conclusion), so avoid it for bot checks. Handling the rate-limited case (windows, re-triggers, and `bot-review.sh coderabbit check`, which reads both surfaces) is the `git-pr` skill's `references/bot-review-limits.md`; the review loop is its `references/bot-review-loop.md`.
 
 ## Watch Until Complete
 

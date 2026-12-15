@@ -1,18 +1,12 @@
 ---
 name: bun-cli
 description: >-
-  Bun CLI reference for package management, script running, type checking, formatting,
-  testing, bundling, and compilation. Covers bun install/add/remove/update, bun run, bun check
-  and --check, bun fmt, bun test, bun build, bunx, bun patch, bun audit fix, bun dedupe,
-  bun prune, bun why, bun pm (fetch, cache pack/unpack), bun publish --recursive, bun repl,
-  bunfig.toml, bun.lock, workspace catalogs, packageExtensions, isolated installs and the
-  global virtual store, offline installs and CI caches, self-contained workspaces, zero-config
-  frontend dev, parallel/sequential execution, test sharding and parallelism, code splitting,
-  bytecode, profile-guided bytecode layout and cross-compiled executables, compile-to-browser,
-  and replacing npm/npx/yarn/pnpm, tsc --noEmit, and Prettier with bun equivalents. Use for
-  package management, lockfile issues, type checking, code formatting, test runner config,
-  bundler setup, or frontend dev server
-  Not for Bun runtime APIs (Bun.file(), Bun.$(), Bun.sql()) -- use bun-api skill
+  Bun's command line: install, add, update and lockfiles, workspaces and
+  catalogs, bun run, bun test, bun check type checking, bun fmt, bun build
+  bundling and executables, bunx, patch and audit. Use when managing
+  packages, running scripts or tests, type checking, formatting, bundling,
+  or replacing npm, pnpm, yarn, tsc or Prettier with Bun. Not for Bun
+  runtime APIs such as Bun.file or Bun.sql (bun-api)
 ---
 
 # Bun CLI
