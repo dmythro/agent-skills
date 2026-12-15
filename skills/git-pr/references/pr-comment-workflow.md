@@ -65,7 +65,7 @@ gh api repos/{owner}/{repo}/pulls/{pr}/reviews --paginate --slurp | jq -r --arg 
 
 Triage each body-only finding like a thread, from that review's full body: fix it or reject it with a reason. Nothing can be resolved afterwards, so **record the verdicts** in a reply on a related thread or in one PR comment; otherwise the only trace is your commit, and the user cannot tell them from work you skipped. With CodeRabbit CLI v0.8+ authenticated, `coderabbit pullrequest {pr} --show-prompts` is a cross-check, not a replacement: one fix prompt across the PR's reviews, no quota spent, not verified to carry every body-only kind.
 
-**Reconcile before declaring done.** The top-level bot comments (the `in_reply_to_id` filter drops the bot's replies, which are not findings) must equal the sum of `inline=` above; fewer means some failed to post, and those are in the review body:
+**Reconcile before declaring done.** The top-level bot comments (the `in_reply_to_id` filter drops the bot's replies, which are not findings) must equal the sum of `inline=` over every review above, since the comment count is PR-wide; fewer means some failed to post, and those are in the review body:
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{pr}/comments --paginate --slurp | jq --arg p coderabbit '[.[][] | select((.user.login|ascii_downcase|startswith($p)) and (.in_reply_to_id == null))] | length'
