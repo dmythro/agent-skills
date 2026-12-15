@@ -106,7 +106,9 @@ now moves a peer-only dependency in one run; 1.4.3 needed two (release notes).
 - `bun.lock` (text, JSONC format) -- default since Bun v1.2
 - `bun.lockb` (binary) -- legacy format
 - Don't mix either with `package-lock.json`
-- Convert: `bun install` regenerates lockfile; delete old format first
+- Convert `bun.lockb`: back it up, then `bun install --save-text-lockfile --frozen-lockfile --lockfile-only`
+  -- writes `bun.lock` from the pinned versions and removes `bun.lockb`. Deleting it first
+  re-resolves from the `package.json` ranges
 - `--save-text-lockfile` -- force text format
 - `--frozen-lockfile` -- CI mode, errors if lockfile needs changes
 
@@ -114,14 +116,14 @@ now moves a peer-only dependency in one run; 1.4.3 needed two (release notes).
 
 | Field | Meaning |
 |---|---|
-| `lockfileVersion` | Lockfile format. `1` pre-1.4; **`2`** on v1.4+; **`3`** when nested or version-scoped overrides are used |
+| `lockfileVersion` | Lockfile format. `0` / `1` pre-1.4. A lockfile 1.4 creates -- new project, or converted from `bun.lockb` or another manager -- is **`2`**, and **`3`** once nested or version-scoped overrides exist. 1.4 keeps an existing `1` as `1` (`0` becomes `1`) until such an override appears |
 | `configVersion` | Which install defaults apply. `1` for lockfiles created on v1.3.2+, `0` for older ones (and for lockfiles migrated from npm/yarn) |
 
-**Bun 1.3 cannot read `lockfileVersion: 3`** -- verify no CI job or teammate is pinned to an
-older Bun before committing one. Version 2 adds two parse-time checks: an npm package resolved
-to a tarball outside the configured registry must carry an integrity hash, and git dependency
-entries are validated against path traversal. v0/v1 lockfiles keep loading without
-those checks; `bun install` migrates them.
+**Bun 1.3 reads only `lockfileVersion` 0 and 1** and fails on 2 or 3 -- verify no CI job or
+teammate is pinned to 1.3 before committing a lockfile 1.4 created or stamped `3`. Version 2 adds
+two parse-time checks: an npm package resolved to a tarball outside the configured registry must
+carry an integrity hash, and git dependency entries are validated against path traversal; a
+`1` lockfile keeps loading without them.
 
 `configVersion` is why upgrading Bun does not silently relayout an existing project: the linker
 follows the lockfile, not the binary. `configVersion = 0` (any project) stays hoisted;

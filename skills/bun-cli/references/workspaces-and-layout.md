@@ -63,7 +63,7 @@ Two settings decide how `node_modules` is laid out -- the linker and the global 
 | | `hoisted` | `isolated` |
 |---|---|---|
 | Layout | npm-style flat `node_modules` | symlinks into `node_modules/.bun/` (pnpm-style) |
-| Phantom dependencies | resolve silently | fail, as they should |
+| Phantom dependencies | resolve silently | fail in workspace code; an installed package still resolves one through `node_modules/.bun/node_modules` unless `hoist = false` (below) |
 
 Isolated installs give each workspace package access to only its own declared dependencies,
 preventing the monorepo pitfall where code works locally (a sibling workspace installed the
@@ -181,7 +181,7 @@ included -- and it has no effect under the isolated linker.
 
 npm's nested form, yarn's `a/b`, and pnpm's `a>b` all work, and an override can be scoped to a
 version range (v1.4+). Lockfiles using nested or version-scoped overrides are written as
-`lockfileVersion: 3`, which **Bun 1.3 cannot read**.
+`lockfileVersion: 3`, which **Bun 1.3 cannot read** (`install-and-lockfile.md`, Lockfile).
 
 ```json
 {

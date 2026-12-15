@@ -80,7 +80,7 @@ All hooks support async functions. `beforeAll`/`afterAll` run once per describe 
 
 ```typescript
 // Equality
-expect(x).toBe(y)                    // Strict equality (===)
+expect(x).toBe(y)                    // Object.is: NaN is NaN, 0 is not -0
 expect(x).toEqual(y)                 // Deep equality
 expect(x).toStrictEqual(y)           // Deep + type equality
 
