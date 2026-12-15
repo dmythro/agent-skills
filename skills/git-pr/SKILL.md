@@ -119,7 +119,7 @@ Two phases -- never mix them. Full workflow with every command: `references/pr-c
 **Phase 2: reply and resolve** (one batched command, one approval)
 
 5. REST replies first, then one GraphQL mutation with aliases resolving every handled thread. Push before replying: never reply "Fixed" before the fix is pushed.
-6. Leave "needs discussion" threads unresolved, and every CodeRabbit thread you replied to, rejected ones included: CodeRabbit resolves each itself once it has checked it (Critical Rule 8). One still unanswered after 10 minutes is yours to resolve, unconfirmed (`references/pr-comment-workflow.md`).
+6. Leave "needs discussion" threads unresolved, and every CodeRabbit thread you replied to, rejected ones included: CodeRabbit resolves each itself once it has checked it (Critical Rule 8). Resolve one yourself only after 10 minutes with no answer and no review on HEAD running or just finished; it stays unconfirmed.
 
 ### Fetch Unresolved Threads (Zero Approvals)
 
