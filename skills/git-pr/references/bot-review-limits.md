@@ -46,7 +46,7 @@ gh api repos/{owner}/{repo}/commits/"$(gh pr view {pr} --json headRefOid --jq .h
 | A **sibling PR's** `Review completed`, newer than your bounce (`bucket`) | You have other open PRs | Proof the bucket has capacity **now** -- overrides every stated window |
 | The notice's window (`review-bots.md`, What `status` Checks, step 4) | A notice is readable now | **None** -- the next walkthrough edit can remove it |
 | The check's timestamp + the backoff | A silent bounce, or the notice is gone | Durable: the sha's check stays put |
-| The repeat bounce's timestamp + the backoff, as a floor | The retry bounced again | The last stated window proved short -- lengthen it |
+| The rate-limited check's timestamp + the backoff, as a floor | The retry bounced again | The last stated window proved short -- lengthen it |
 
 **The stated window is a per-PR estimate, not the bucket's clock.** Measured on one account inside nine minutes: two PRs bounced 104 seconds apart quoting **48** and **10 minutes**, and a third PR's review **completed** 8 minutes after the 48-minute notice was written. Waiting out the largest number idles through windows that already reopened: take the **minimum** visible across your PRs, and let a sibling completion override them all.
 

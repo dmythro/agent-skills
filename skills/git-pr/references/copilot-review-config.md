@@ -14,7 +14,7 @@ Two coexisting models -- which one applies changes the cost calculus:
 Notes:
 
 - Counters reset the **1st of each month 00:00 UTC**, not on the subscription anniversary.
-- **Every re-request bills the same as a first review** -- no incremental discount. This is why review rounds are budgeted (see `bot-review-loop.md`).
+- **Every re-request bills the same as a first review** -- no incremental discount. This is why review rounds are budgeted (`SKILL.md`, Code Review Policy).
 - Copilot Free includes no *personal* code review (org-enabled review can still cover unlicensed members, billed to the org). Legacy annual plans drop to Free at expiration.
 - Legacy overage pitfall: the budgets UI now creates "Copilot AI credits" budgets; those may not gate legacy premium-request overage. A budget on the premium-request SKU (or "All Premium Request SKUs") is the one that unblocks legacy overage, and entitlement sync can lag 24-48h after budget changes.
 - **Hard model rate limits are a separate axis from spend** ([docs](https://docs.github.com/copilot/concepts/rate-limits)): heavy use can hit a weekly per-model cap that fails reviews without consulting the budget or remaining allowance at all. The PR shows only the generic "Copilot encountered an error" comment; the review run's Actions log (workflow `Copilot`) carries the real error -- `SessionModelError ... You've reached your weekly rate limit. Please wait for your limit to reset on <date>` (errorType `rate_limit`, HTTP 429). Every re-request before that reset fails identically and still burns Actions minutes; diagnosis: `bot-review.sh copilot fail-diag` (`review-bots.md`, Copilot).
