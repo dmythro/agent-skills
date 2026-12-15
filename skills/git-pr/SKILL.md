@@ -73,7 +73,7 @@ gh pr diff --name-only
 gh pr list --json number,title,author,reviewDecision,updatedAt
 ```
 
-GitLab equivalents, file stats, commits, search and approval queries: `references/review-queries.md`.
+GitLab equivalents, `glab` vs `gh` flags, file stats, commits, search and approval queries: `references/review-queries.md`.
 
 ## Create PR/MR (Write -- Manual Approval)
 
@@ -165,7 +165,7 @@ Review preferences live in a `Code Review Policy` section of the agent instructi
 - PR review rounds: ask           # ask | loop <= N
 ```
 
-- **Declare the CodeRabbit plan -- no API reports it.** It caps the hourly allowance per developer (Free 1, Essentials 5, Team 8, Advanced 10; table in the `coderabbit` skill), and fair-usage throttling sets the real rate beneath it. Each posted review's run-configuration block, and a `@coderabbitai rate limit` comment (spends no review), report the live figure. The allowance decides how many PRs can be non-draft at once (`references/bot-review-limits.md`, Scheduling Several PRs Through One Bucket). Undeclared, `bot-review.sh coderabbit bucket` gives a floor: the completions in the trailing hour.
+- **Declare the CodeRabbit plan -- no API reports it.** It caps the hourly allowance per developer (Free 1, Essentials 5, Team 8, Advanced 10; table in the `coderabbit` skill), and with it how many PRs can be non-draft at once (`references/bot-review-limits.md`, Scheduling Several PRs Through One Bucket). Live figure: each review's run-configuration block or a `@coderabbitai rate limit` comment (spends no review); undeclared, `bot-review.sh coderabbit bucket` gives a floor.
 - **With no policy in either scope, be conservative:** process an auto-review round that fired (waiting per Critical Rule 7), then ask before any billable re-request, recommending from the round's findings -- mostly valid and substantive, another round likely pays off; mostly noise, stop. CodeRabbit after its first full review is Critical Rule 8. Never start billable reviews unprompted on repos without auto-review; loop only when asked.
 
 ## Bot Review Loop (GitHub)
@@ -202,25 +202,11 @@ bash {skill_dir}/scripts/bot-review.sh <copilot|coderabbit> tick <PR>   # re-req
 | How each bot posts reviews, failures and clean rounds; what `status` reads and in what order; per-bot setup; preconditions | `references/review-bots.md` |
 | Copilot billing, auto-review rulesets, custom instructions, the Copilot CLI | `references/copilot-review-config.md` |
 
-## Key `glab` vs `gh` Differences
-
-| Aspect | `gh` | `glab` |
-|---|---|---|
-| MR description flag | `--body` | `--description` |
-| Delete source branch | `--delete-branch` | `--remove-source-branch` |
-| JSON output | `--json field1,field2` (filtered) | `-F json` (full resource) |
-| jq filtering | `--jq '.expr'` (native) | pipe to `\| jq '.expr'` |
-| Squash on create | `--squash` | `--squash-before-merge` |
-| GraphQL | `gh api graphql -f query='...'` | Not supported (REST only) |
-| Thread resolution | GraphQL mutation | `PUT /discussions/:id` with `resolved=true` |
-| Approval model | Review states (APPROVED, CHANGES_REQUESTED) | Approval rules + approve/revoke |
-| Pagination | `--paginate` (subcommands + api) | `--paginate` (api only), `-P` (subcommands) |
-
 ## References
 
 > - `references/pr-comment-workflow.md` -- the full review-comment workflow
 > - `references/line-comments.md` -- line comments: single line, ranges, replies, edits, batch reviews
-> - `references/review-queries.md` -- review state, approvals, PR/MR metadata, both providers
+> - `references/review-queries.md` -- review state, approvals, PR/MR metadata, `glab` vs `gh` flags, both providers
 > - `references/api-readonly.md` -- read-only REST and GraphQL endpoints, both providers
 > - `references/stacked-prs.md` -- detecting and merging a stack
 > - `references/bot-review-loop.md`, `bot-review-waiting.md`, `bot-review-limits.md`, `review-bots.md` -- bot review rounds (table above)
