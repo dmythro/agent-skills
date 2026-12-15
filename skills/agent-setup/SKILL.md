@@ -29,10 +29,13 @@ description: >-
 bash {skill_dir}/scripts/agent-setup.sh status            # read-only: each agent, what is there, the budgets
 bash {skill_dir}/scripts/agent-setup.sh link              # dry run: what --apply would move and link
 bash {skill_dir}/scripts/agent-setup.sh link --apply      # on the user's yes
-bunx skills add dmythro/agent-skills -g -s '*' -y         # every skill, for every detected agent; or npx
+bunx skills add dmythro/agent-skills --list               # read-only: the skills on offer
+bunx skills add dmythro/agent-skills -g -s <names>        # the user's picks; shows the security audit, then asks
 ```
 
-The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks another. Later: `bunx skills update -g -y`. To check an agent loaded the rules, ask it what its global instructions say about one rule; that costs one short turn.
+**Skills install only on the user's yes, with the CLI's confirmation in front of them** -- never `-y` or `--all` on a first install: a skill is third-party instructions every agent then follows, and the prompt shows each one's security audit (skills.sh) before anything lands. Read a skill's SKILL.md before installing it.
+
+The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks another. Later: `bunx skills update -g`, which only refreshes installed skills. To check an agent loaded the rules, ask it what its global instructions say about one rule; that costs one short turn.
 
 ## Agents
 
