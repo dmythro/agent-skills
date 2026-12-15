@@ -58,7 +58,7 @@ Then the first match wins:
 | Evidence | Exit |
 |---|---|
 | A clean notice names HEAD | `0` |
-| Every thread of the newest review that opened bot threads was resolved by the bot, its answer the newest comment, and HEAD's check shows no completed or running review | `7` |
+| Every thread of the newest review that opened bot threads was resolved by the bot, with or without a chat answer, and HEAD's check shows no completed or running review | `7` |
 | The check says rate limited | `BOT_HEAD_LIMITED=full` and the bounce state (`BOT_BOUNCES`, `BOT_BOUNCE_AT`); `6` with `BOT_WAIT_UNTIL` until the deadline (`bot-review-limits.md`, Waiting Out a Bounce), then `3`: post a fresh full-review trigger |
 | The check says skipped | `5` |
 | The check says reviewed | `0` |

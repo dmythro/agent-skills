@@ -21,12 +21,12 @@ The CLI version each skill was last verified against. A newer installed version 
 
 | Skill | Tool | Verified against | Checked |
 |---|---|---|---|
-| `bun-cli`, `bun-api` | Bun | v1.4.4 | 2026-10-22 |
+| `bun-cli`, `bun-api` | Bun | v1.4.5 | 2026-11-19 |
 | `coderabbit` | CodeRabbit CLI | v0.9.3 | 2026-11-09 |
-| `git-pr`, `git-ci`, `git-project` | GitHub CLI (`gh`) | v2.103.3 | 2026-11-09 |
+| `git-pr`, `git-ci`, `git-project` | GitHub CLI (`gh`) | v2.107.0 | 2026-12-10 |
 | `git-pr`, `git-ci` | GitLab CLI (`glab`) | not verified | -- |
 | `deps-upgrade` | bun / npm / pnpm / yarn | 1.3.14 / 11.19.0 / 11.21.0 / 4.18.0 | 2026-08-15 |
-| `deps-upgrade` | GitHub CLI (`gh`) | v2.103.3 | 2026-11-09 |
+| `deps-upgrade` | GitHub CLI (`gh`) | v2.107.0 | 2026-12-10 |
 
 `git-commit` drives no CLI surface beyond plain `git`, so it carries no pin.
 

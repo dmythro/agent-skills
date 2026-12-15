@@ -136,30 +136,15 @@ A false line means the branch is not ready: keep working, or park the PR as a dr
 
 ## Findings That Never Become Threads (CodeRabbit)
 
-**Only findings CodeRabbit counts as actionable become threads; `Actionable comments posted: N` counts those alone.** The rest go into the **review body** -- no thread, no resolve button, nothing in `reviewThreads` -- so a thread-only workflow drops them silently and the user has to point them out: the most common "you missed comments" failure.
-
-| Body-only bucket                  | Why it isn't inline                                                  |
-|-----------------------------------|----------------------------------------------------------------------|
-| `Nitpick comments (N)`            | Folded into the body by `profile: chill` (and `quiet`) to keep the diff clean |
-| `Outside diff range comments (N)` | "Some comments are outside the diff and can't be posted inline due to platform limitations" |
-| `Duplicate comments (N)`          | Repeats of an earlier finding on the same code -- handle the original thread |
-| `Comments failed to post (N)`     | Inline posting failed; the finding exists only here                   |
-
-Each is a collapsed `<details>` section whose summary is icon-prefixed when rendered -- match the words, not the icon. List the buckets of every review with the read-only command in `pr-comment-workflow.md` (Bot Findings That Are Not Threads). With CodeRabbit CLI v0.8+ authenticated, `coderabbit pullrequest {pr} --show-prompts` is a cross-check, not a replacement: one fix prompt across the PR's reviews, with `Inline comments:` and **`Outside diff comments:`** sections and no quota spent -- not verified to carry nitpicks or failed-to-post comments.
-
-Triage each item of a non-zero bucket like a thread, from that review's full body -- fix it or reject it with a reason. Nothing can be resolved afterwards, so **record the verdicts** in a reply on a related thread or in one PR comment; otherwise the only trace is your commit, and the user cannot tell them from work you skipped.
-
-**Reconcile before declaring done.** This count of top-level bot comments (the `in_reply_to_id` filter drops the bot's replies, which are not findings) must equal the sum of `Actionable comments posted: N` across the bot's reviews; fewer means some failed to post, and those are in the review body:
-
-```bash
-gh api repos/{owner}/{repo}/pulls/{pr}/comments --paginate --slurp | jq --arg p coderabbit '[.[][] | select((.user.login|ascii_downcase|startswith($p)) and (.in_reply_to_id == null))] | length'
-```
+**Only the findings CodeRabbit posts inline become threads; the rest live in the review body** -- no thread, no resolve button, nothing in `reviewThreads` -- so a thread-only workflow drops them silently: the most common "you missed comments" failure. The completeness check: every body-only finding has a recorded verdict, and the top-level bot comments equal the reviews' inline count. Both layouts of the review body, the read-only call that counts them and the reconcile: `pr-comment-workflow.md`, Bot Findings That Are Not Threads.
 
 ## Fixes Confirmed in the Thread (CodeRabbit)
 
 **A reply in a CodeRabbit review thread gets a chat answer, and a chat is not a review.** It answers every reply in its own threads, no `@coderabbitai` needed, from the chat allowance (Team: 75/hour per developer); the [docs](https://docs.coderabbit.ai/management/rate-limits) list chat messages among the actions that never draw down the review allowance. To "Fixed in {sha}" it re-reads the fix at the current HEAD, often running scripts against it; to a reason for not changing something, or for changing only part of it, it weighs the reason. Then it agrees and **resolves the thread itself**, or explains why the finding stands and leaves it open. An accepted reason is withdrawn and recorded as a **learning** later reviews apply -- state it as a fact about the codebase, not a preference.
 
 Observed with `auto_incremental_review: false` (2026-09-29, 2026-10-08): fix pushes stamped `Review skipped: incremental reviews are disabled`, one manual trigger bounced on an empty bucket, yet every reply -- fixes, a decline, partial takes -- got its answer within a minute, each point verified, withdrawn or kept as a learning, and every thread `resolvedBy: coderabbitai[bot]`, with no review spent.
+
+**It can also resolve a thread with no answer at all.** Observed 2026-12-15 with incremental reviews off: the fix push was stamped `Review skipped`, the "Fixed in" reply got no answer, and the thread was `resolvedBy: coderabbitai[bot]` within minutes -- a confirmation like an answered one (`7`).
 
 **Where incremental reviews are on, the fix push's own review can close the threads first.** Observed 2026-10-10: both addressed threads were `resolvedBy: coderabbitai[bot]` while that review still ran, and neither "Fixed in" reply got a chat answer. `status` then reads the completed review at HEAD (`0`, not `7`), whose body still needs triage: it carried an outside-diff finding.
 
@@ -175,6 +160,6 @@ Observed with `auto_incremental_review: false` (2026-09-29, 2026-10-08): fix pus
 **The confirmation only counts if CodeRabbit resolves the thread -- every thread, rejected ones included.** Resolving one yourself, as `pr-comment-workflow.md` does for other reviewers, makes you `resolvedBy`: a verified fix looks unverified, `7` never fires, and the learning is lost. Reply and leave it open: "Fixed in {sha}", "Partly taken in {sha}: ...", or the reason. A thread that is yours to resolve (the last case below) takes `resolveReviewThread` on itself alone (`pr-comment-workflow.md`) -- never `@coderabbitai resolve`, which closes every CodeRabbit thread on the PR, those it still disputes included. `status` reads the outcome:
 
 - **Every open bot thread ends in your own reply** (the authenticated `gh` user; a teammate's comment is no answer the bot owes you) from the last 10 minutes, or of any age while a review on HEAD runs or finished under 10 minutes ago: `3` with `BOT_AWAIT_CHAT=1` -- the answer is due; `tick` polls without re-requesting. An answer lands within a minute, but waits for a running review of the fix push (often 10+ minutes) and follows a minute after it (observed 2026-10-27: none during a 12-minute review, the first a minute after it).
-- **Every thread of the newest review that opened bot threads is resolved by the bot**, its answer the newest comment, and HEAD has no completed or running review: `7`. A later review with only body-only findings opens no thread and does not reopen the round (its findings go through the completeness check). Commits after the answers are named for the local CLI lane; still `7`, still no re-request.
+- **Every thread of the newest review that opened bot threads is resolved by the bot**, with a chat answer or without, and HEAD has no completed or running review: `7`. A later review with only body-only findings opens no thread and does not reopen the round (its findings go through the completeness check). Commits after the answers are named for the local CLI lane; still `7`, still no re-request.
 - **The bot answered but left a thread open**: `2` -- it disagrees; weigh its argument (The Loop, NONE valid).
 - **No answer after 10 minutes**, and no review on HEAD running or finished in the last 10: `2`, listing those threads. Resolve them yourself, and don't count them as confirmed.

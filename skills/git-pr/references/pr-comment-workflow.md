@@ -50,13 +50,26 @@ glab api projects/{project_id}/merge_requests/{iid}/discussions --paginate | jq 
 
 ### Bot Findings That Are Not Threads (GitHub)
 
-**Threads are not the whole review.** CodeRabbit posts only its *actionable* findings inline; nitpicks (under `profile: chill`), findings outside the diff range, duplicates of earlier findings, and comments that failed to post are written into the **review body**, where the query above cannot see them. Skipping them is the usual reason a review looks handled and the reviewer has to ask again. Add one call per round:
+**Threads are not the whole review.** CodeRabbit opens a thread only for the findings it posts inline; the rest live in the **review body** -- no thread, no resolve button, nothing the query above returns -- and skipping them is the usual reason a review looks handled and the reviewer has to ask again. The body comes in two layouts:
+
+| Layout | Thread findings | Body-only findings |
+|---|---|---|
+| `<!-- actionable-findings-layout:v1 -->` (since 2026-12-14) | One `<!-- actionable-inline:... -->` marker each, grouped under `#### Inline Comments` (or `**N actionable comments inline**`) by severity badge | An `Additional comments · N` group, or `### Additional findings (N)` when none went inline; each names its file, lines, category and severity |
+| Earlier | Counted by `Actionable comments posted: N` | Collapsed buckets: `Nitpick comments (N)` (folded by `profile: chill` and `quiet`), `Outside diff range comments (N)`, `Duplicate comments (N)` (handle the original thread), `Comments failed to post (N)` |
+
+Group names sit in badge images' `alt` text and in icon-prefixed summaries: match the words, not the icons. One read-only call per round lists both counts for every review, in either layout:
 
 ```bash
-gh api repos/{owner}/{repo}/pulls/{pr}/reviews --paginate --slurp | jq -r --arg p coderabbit '.[][] | select((.user.login|ascii_downcase|startswith($p)) and ((.body|length)>0)) | (.body|ascii_downcase) as $b | "\(.submitted_at) \(.commit_id[0:7]) inline=\(($b|capture("actionable comments posted:[ *]*(?<n>[0-9]+)")? // {n:"?"}).n) body-only=[\([$b|scan("(nitpick comments|outside diff range comments|duplicate comments|comments failed to post) *\\(([0-9]+)\\)")|join(" ")]|join("; "))]"'
+gh api repos/{owner}/{repo}/pulls/{pr}/reviews --paginate --slurp | jq -r --arg p coderabbit '.[][] | select((.user.login|ascii_downcase|startswith($p)) and ((.body|length)>0)) | (.body|ascii_downcase) as $b | "\(.submitted_at) \(.commit_id[0:7]) inline=\(if ($b|test("actionable-findings-layout")) then ([$b|scan("actionable-inline:")]|length) else (($b|capture("actionable comments posted:[ *]*(?<n>[0-9]+)")? // {n:"?"}).n) end) body-only=[\([($b|scan("(nitpick comments|outside diff range comments|duplicate comments|comments failed to post|additional findings) *\\(([0-9]+)\\)")), ($b|scan("alt=\"(additional comments)\"[^·]*· *([0-9]+)"))]|map(join(" "))|join("; "))]"'
 ```
 
-Read the full body of any review with a non-zero bucket and triage each item like a thread. They cannot be resolved (no thread exists), so state the verdicts in a reply on a related thread or in one PR comment. The inline set itself is complete only when the top-level bot threads equal the sum of `Actionable comments posted: N`; see `bot-review-loop.md` for the reconciliation command.
+Triage each body-only finding like a thread, from that review's full body: fix it or reject it with a reason. Nothing can be resolved afterwards, so **record the verdicts** in a reply on a related thread or in one PR comment; otherwise the only trace is your commit, and the user cannot tell them from work you skipped. With CodeRabbit CLI v0.8+ authenticated, `coderabbit pullrequest {pr} --show-prompts` is a cross-check, not a replacement: one fix prompt across the PR's reviews, no quota spent, not verified to carry every body-only kind.
+
+**Reconcile before declaring done.** The top-level bot comments (the `in_reply_to_id` filter drops the bot's replies, which are not findings) must equal the sum of `inline=` above; fewer means some failed to post, and those are in the review body:
+
+```bash
+gh api repos/{owner}/{repo}/pulls/{pr}/comments --paginate --slurp | jq --arg p coderabbit '[.[][] | select((.user.login|ascii_downcase|startswith($p)) and (.in_reply_to_id == null))] | length'
+```
 
 ## 2. Evaluate Each Comment (Phase 1)
 
@@ -173,8 +186,8 @@ glab api projects/{project_id}/merge_requests/{iid}/discussions/{discussion_id} 
 After both phases are complete:
 
 - All comments evaluated with full context (file, surrounding code, git log, conventions)
-- Body-only bot findings (nitpicks, outside diff range, failed to post) triaged too, with verdicts stated somewhere on the PR
-- Top-level bot threads reconcile with the `Actionable comments posted: N` the reviews claim
+- Body-only bot findings (`Additional comments`, or the earlier nitpick, outside-diff and failed-to-post buckets) triaged too, with verdicts stated somewhere on the PR
+- Top-level bot threads reconcile with the inline count the reviews claim
 - All valid feedback addressed with code fixes
 - Fixes committed and pushed before any replies, in a single push for the whole round, made only once every task of the round was done (pre-push gate in `bot-review-loop.md`)
 - All replies and resolves batched into one command (one approval)

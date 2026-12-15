@@ -2,7 +2,7 @@
 
 **A stacked PR targets another PR's branch instead of the default branch** (`main <- parent <- child`). Opening one is easy. Merging is where it goes wrong, and in two ways that cost real money or work: the child PR gets **closed** instead of moving to `main`, and every merge into the default branch starts whatever runs on a push to it (deploys, releases, publishing), so a stack merged one PR at a time runs those pipelines once per PR. **Never merge a PR in a stack without asking the user which way** (SKILL.md, Critical Rule 9).
 
-GitHub only. Commands checked against `gh` v2.103.2 `--help` (2026-10-27); v2.103.3, the skill's pin, changes none of them.
+GitHub only. Commands checked against `gh` v2.103.2 `--help` (2026-10-27); v2.103.3 through v2.107.0, the skill's pin, change none of them.
 
 ## Create a Stack
 
@@ -15,14 +15,7 @@ gh pr create --base {parent_branch} --title "feat: ..." --body "Stacked on #{par
 
 ## Before Every Merge: Detect the Stack
 
-```bash
-# PRs stacked on this one: their base is this PR's head branch
-gh pr list --base "$(gh pr view {pr} --json headRefName --jq .headRefName)" --json number,title,headRefName,isDraft
-
-# Is this PR itself stacked? Its base is not the default branch
-gh pr view {pr} --json baseRefName,headRefName,headRefOid
-gh repo view --json defaultBranchRef,deleteBranchOnMerge --jq '{default: .defaultBranchRef.name, deleteBranchOnMerge}'
-```
+Run the three reads under SKILL.md, Merge: the PRs whose base is this PR's head branch, this PR's own base, and the repo's default branch and `deleteBranchOnMerge` (The Child Gets Closed, below).
 
 | Result | Action |
 |--------|--------|
@@ -34,7 +27,7 @@ gh repo view --json defaultBranchRef,deleteBranchOnMerge --jq '{default: .defaul
 
 ### The Child Gets Closed
 
-**Deleting the parent's branch can close the child instead of retargeting it.** GitHub documents that when a merged PR's head branch is deleted, open PRs based on it are retargeted to the merged PR's base. Do not rely on that: observed in October 2026, merging the parent closed the child PR outright. `gh pr merge --delete-branch` deletes the remote branch through the REST refs API as soon as the merge call returns (gh v2.103.2 source).
+**Deleting the parent's branch can close the child instead of retargeting it.** GitHub documents that when a merged PR's head branch is deleted, open PRs based on it are retargeted to the merged PR's base. Do not rely on that: observed in October 2026, merging the parent closed the child PR outright. `gh pr merge --delete-branch` deletes the remote branch through the REST refs API as soon as the merge call returns (gh v2.103.2 source, unchanged through v2.107.0).
 
 Leaving out `--delete-branch` does not protect the child either. With the repo's auto-delete on (`deleteBranchOnMerge: true`), GitHub deletes the branch at merge anyway. **Retargeting the child before the parent merges is the one order that is safe under every setting.**
 
