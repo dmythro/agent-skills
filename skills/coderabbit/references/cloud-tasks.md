@@ -1,30 +1,33 @@
 # Cloud Coding Agent Tasks
 
-Driving CodeRabbit's cloud Coding Agent from the CLI (`coderabbit code`) in agent mode: the commands, the record stream, what to do with each outcome, and which reruns are safe. Distilled from the [cloud task docs](https://docs.coderabbit.ai/cli/cloud-tasks) (checked 2026-11-09) and v0.9.3 `--help`; only the read-only `code ls` was exercised here (v0.9.2) -- the billed and pushing commands were not, so their handling comes from those docs and `--help`. The cloud task guide does not cover the v0.9.1 additions yet -- `goal`, `archive`, `new --goal`/`--private`/`--access`, `resume --interactive` -- or v0.9.2's `autofix recover`, so their notes come from `--help` and the [CLI command reference](https://docs.coderabbit.ai/cli/reference), which is generated from v0.9.2 `--help`. v0.9.3's `permissions` and `new --access full-access` are in neither, so their notes come from `--help` alone.
+Driving CodeRabbit's cloud Coding Agent from the CLI (`coderabbit code`) in agent mode: the commands, the record stream, what to do with each outcome, and which reruns are safe. Distilled from the [cloud task docs](https://docs.coderabbit.ai/cli/cloud-tasks) (checked 2026-12-15) and v0.9.9 `--help`; only the read-only `code ls` was exercised here (v0.9.2) -- the billed and pushing commands were not, so their handling comes from those docs and `--help`. Where the guide is silent (`goal`, `archive`, `permissions`, `settings`, `fix`, `resume --interactive`, `autofix recover`), the notes come from `--help` and the [CLI command reference](https://docs.coderabbit.ai/cli/reference), generated from v0.9.9 `--help`.
 
-**Beta, v0.9.0** (`code handoff` and `code skills import` since v0.8.1; v0.9.1 renames Autopilot to Autofix and adds `goal` and `archive`; v0.9.2 adds `autofix recover`; v0.9.3 adds `permissions`). `coderabbit code` starts and follows **tasks** that CodeRabbit's Coding Agent runs in the cloud; each instruction runs as a **turn**. Tasks spend agent minutes ($0.40 per agent minute on the [pricing page](https://www.coderabbit.ai/pricing)), billed like web-app tasks. It is billed cloud work, not a review.
+**Beta, v0.9.0** (`code handoff` and `code skills import` since v0.8.1; v0.9.1 renames Autopilot to Autofix and adds `goal` and `archive`; v0.9.2 adds `autofix recover`; v0.9.3 adds `permissions`; v0.9.6 `pin` and `ls --search`/`--pr-number`; v0.9.7 `diff` and `files`, and removes `code skills list`/`run`; v0.9.4--v0.9.9, untagged in the changelog, add the rest of the table). `coderabbit code` starts and follows **tasks** that CodeRabbit's Coding Agent runs in the cloud; each instruction runs as a **turn**. Tasks spend Agent credits ($1 each, replacing per-minute pricing by 2026-11-28; [estimates](https://docs.coderabbit.ai/code/access-and-billing#estimate-your-usage)), billed like web-app tasks. It is billed cloud work, not a review.
 
 ## Commands
 
 | Command | Effect |
 |---------|--------|
-| `code ls`, `code show <task>`, `code autofix status <task>` | Read only -- rerun freely |
-| `code plan <task>` | Shows the latest finalized plan; `--approve` records a reviewer approval (not on a task you started; it does not start implementation) |
+| `code ls`, `code show <task>`, `code autofix status <task>`, `code diff <task>`, `code files <task> [dir]` | Read only -- rerun freely. `ls` lists one page of your tasks (`--all`, `--status`, `--repo .`, `--search`, `--pr-number`, `--pinned`, `--include-archived`; `--cursor` pages). `diff` prints the stored patch (`--files` for paths; `\| git apply` brings it into the checkout), `files` lists the workspace or `--read <path>`s one file |
+| `code plan <task>` | Shows the latest finalized plan; `--approve` records a reviewer approval (not on a task you started; it does not start implementation); **`--implement` starts a billed implementation turn** |
+| `code fix <task> ci\|comments\|conflicts` | **Billed turn** repairing the task's existing PR; does not wait for it |
+| `code queue <task>`, `side-chats`, `schedules`, `outputs`, `settings`, `notifications` | Read by default. Each also writes: `queue --resume --expected-pause-id` restarts paused billed work, `side-chats --close`, `schedules --delete --expected-revision --yes`, `outputs --save` (a local file, never overwritten), `settings --title`/`--mode`/`--review`, `notifications --all-events on\|off` (Slack, every task in the organization) |
+| `code pin`, `unpin`, `unarchive <task>` | Personal pinned list; restore an archived task (no turn, schedules stay paused) |
 | `code new "<prompt>"` | **Starts a billed task** from the branch on `origin` (Before Scripting). `--plan` asks for a plan before any code. v0.9.1: `--goal` starts in Goal mode with the prompt as the goal (`--goal-objective` sets it separately), `--private` hides the task from the rest of the organization, and `--access` sets repository access (Before Scripting) |
 | `code goal <task>` (v0.9.1) | Reads or edits the goal; **editing a completed goal restarts it** (Outcomes by Command) |
 | `code permissions <task>` (v0.9.3) | Reads or changes the task's repository access (Outcomes by Command) |
-| `code resume <task>` | Follows a task; `-m`, `--steer` or `--answer` send into it and start or extend billed work (Outcomes by Command) |
+| `code resume <task>` | Follows a task; `-m` (with `--attach <path>` for files), `--steer` or `--answer` send into it and start or extend billed work; `--input-id` follows an earlier input by its receipt ID (Outcomes by Command) |
 | `code ask <task> "<question>"` | **Billed** side question; never changes the task |
 | `code cancel <task>` | Stops the running turn; **queued messages do not run** (Outcomes by Command) |
 | `code archive <task>` (v0.9.1) | Hides the task and makes it read-only, canceling and deleting nothing (Outcomes by Command) |
 | `code push <task>` | **Commits and pushes** the task's changes to its working branch; `--stacked` opens a pull request instead |
-| `code autofix on <task>` (or `--pr <n>`) | Autofix (formerly Autopilot; `code autopilot` on v0.9.0, an alias since) publishes the changes when the agent finishes, then **pushes fixes on its own** for CodeRabbit findings, failing required CI and merge conflicts; `off` stops it, `resume` restarts a paused one, `recover` (v0.9.2) resolves a delivery conflict (Outcomes by Command). The PR comment form: `configuration.md`, PR-Side Commands |
+| `code autofix on <task>` (or `--pr <n>`) | Autofix (formerly Autopilot; `code autopilot` on v0.9.0, an alias since) publishes the changes when the agent finishes, then **pushes fixes on its own** for CodeRabbit findings, failing required CI and merge conflicts, each repair a billed turn (with `--pr`, `on` and `resume` can create a task for the PR); `off` stops it, `resume` restarts a paused one, `recover` (v0.9.2) resolves a delivery conflict (Outcomes by Command). The PR comment form: `configuration.md`, PR-Side Commands |
 | `code handoff --summary <path>` | **Uploads** a session summary, an optional plan and the discovered Codex or Claude Code transcript into a new task. The v0.8.0 top-level `coderabbit handoff` survives only as a hidden alias |
 | `code skills import [path]` | **Uploads** local skills to the cloud library (`--scope organization` shares them with the org) |
 
 ## Before Scripting
 
-- **Run billed and state-changing commands only on the user's explicit request, and get their OK before** `push`, `plan --approve`, `autofix on`/`resume`/`recover`, `goal --set`/`--clear`, `permissions --set`, `archive`, `cancel`, or pushing what a failed or canceled turn left behind. Hand `authorize_github` URLs, login commands and sensitive questions to the user; never open or answer them yourself. Where PR-side auto-review is on, each Autofix or `push` commit to a PR branch is also a PR review request (`git-pr` skill).
+- **Run billed and state-changing commands only on the user's explicit request, and get their OK before** `push`, `plan --approve`, `autofix on`/`resume`/`recover`, `goal --set`/`--clear`, `permissions --set`, any write in the read-by-default rows, `archive`, `cancel`, or pushing what a failed or canceled turn left behind. Hand `authorize_github` URLs, login commands and sensitive questions to the user; never open or answer them yourself. Where PR-side auto-review is on, each Autofix or `push` commit to a PR branch is also a PR review request (`git-pr` skill).
 - **A person signs in first**: `coderabbit auth login` (browser), then `coderabbit auth org` in an interactive terminal. There is no non-interactive path -- API-key, self-hosted and SSO-workspace logins fail with `unsupported_auth`, a missing organization fails with `organization_required`, and `auth org --agent` only lists organizations.
 - **Coding Agent must be enabled for the organization**, and the first task starts its trial if it has not begun. `billing_required` means a person must start a trial or set up billing in the web app.
 - **A task starts from the branch on `origin`** that the current branch tracks (or the same-named branch), never from the working tree: push first. A detached HEAD is refused, and `new` warns with `unpushed_commits`, `uncommitted_changes` or `branch_not_on_origin`.
@@ -63,7 +66,7 @@ A last record whose `status` or `action` is not covered here: stop and ask a per
 - `message_dropped` and `steer_not_delivered` mean the send did not land: send again.
 - No last record (killed, or exit `130`/`143`) and no commit point seen from `new` or `handoff`? A task may still exist: check `coderabbit code ls --agent --repo .` before rerunning.
 - After `-m`, keep `clientOperationId` from `message_sent`: the turn is yours when its `turn.queueItemId` matches. Never resend `-m`.
-- **Safe to rerun**: `ls`, `show`, `plan` without `--approve`, `goal` without `--set` or `--clear`, `permissions` without `--set`, `archive` (a repeat succeeds), and `push` with identical flags -- unless its last record was `delivery_failed`, `delivery_conflicts` or `push_rejected`. Never rerun `cancel` to wait: it stops whatever turn runs then, and queued messages do not run after it.
+- **Safe to rerun**: `ls`, `show`, `diff`, `files`, `plan` without `--approve` or `--implement`, `goal` without `--set` or `--clear`, `permissions` without `--set`, `archive` (a repeat succeeds), and `push` with identical flags -- unless its last record was `delivery_failed`, `delivery_conflicts` or `push_rejected`. Never rerun `cancel` to wait: it stops whatever turn runs then, and queued messages do not run after it.
 
 ## Outcomes by Command
 
@@ -95,7 +98,7 @@ Watch with no send option, or send at most one of `-m`, `--steer`, `--answer` (a
 
 ### ask
 
-Billed from `question_sent` on. A task holds 3 open side chats, an idle one expires after 24 hours, and the CLI cannot close one: continue with `--follow-up <turnId>`.
+Billed from `question_sent` on. A task holds 3 open side chats and an idle one expires after 24 hours: continue with `--follow-up <turnId>`, or list and close one with `code side-chats` (after v0.9.3; closing can finish after the command returns).
 
 | Last record | Next step |
 |-------------|-----------|
@@ -115,10 +118,11 @@ Billed from `question_sent` on. A task holds 3 open side chats, an idle one expi
 | `error` `task_busy`, `turn_active`, `pending_queue_exists` | Nothing was pushed: wait, then rerun |
 | `error` `delivery_failed`, `delivery_conflicts`, `push_rejected` | Report it; fix the cause (conflicts: on the task page) before pushing again |
 
-### cancel, plan, autofix, goal, permissions, archive
+### cancel, plan, diff, autofix, goal, permissions, archive
 
-- **`cancel`**: `complete` `cancel_pending` is not final -- poll `code show --agent <task>` until `task.turnStatus` is not `in_progress` and `task.cancellationPending` is false. Queued messages do not run afterwards: CodeRabbit pauses them where queue pause has rolled out (resume them from the task page in the web app), and automated tasks such as pull request monitoring drop them.
-- **`plan`**: `plan_stale` -- show the plan again and get approval again; `plan_not_found` -- no finished plan yet, and a code-mode task never has one.
+- **`cancel`**: `complete` `cancel_pending` is not final -- poll `code show --agent <task>` until `task.turnStatus` is not `in_progress` and `task.cancellationPending` is false. Queued messages do not run afterwards: CodeRabbit pauses them where queue pause has rolled out (`code queue <task>` lists them and the pause ID; resuming them restarts billed work, so only on the user's OK), and automated tasks such as pull request monitoring drop them.
+- **`plan`**: `plan_shown`/`plan_approved` carry `plan`; `plan_stale` -- show the plan again and get approval again; `plan_not_found` -- no finished plan yet, and a code-mode task never has one.
+- **`diff`**: `complete` `diff_shown` exits `1` when the patch was too large to print (`omitted`), which means use `--files`, not a failure; no stored patch exits `0` and proves no lack of changes.
 - **`autofix`** (v0.9.1; `autopilot` on v0.9.0, an alias since): the records keep the `autopilot` field and `autopilot_*` status codes. `autopilot_paused` (`on` only) -- run `code autofix resume --agent` on the same target; `billing_required` -- a person acts. A successful `on` or `resume` does not confirm that a repair turn started, and a failed task may need retrying or continuing before `resume`: check `code autofix status --agent <task>` (or `--pr <n>`). `recover` (v0.9.2) resolves a pending delivery conflict while keeping unpublished work; run `resume` once it finishes. Like `on` and `resume` it checks Coding Agent billing, and its records are not documented yet, so stop on any last record not covered here.
 - **`goal`** (v0.9.1): reads the goal by default. `--set <objective>` (1--4,000 characters, `-` for stdin) keeps a paused or limited state but restarts a completed goal; `--clear` removes it.
 - **`permissions`** (v0.9.3): reads the task's saved and active-turn repository access by default. `--set manual|full-access` (`full` an alias) applies to later turns through the existing revocation policy and never restarts or resends work; full access needs the user's verified GitHub grant and does not bypass branch protection. Its records are not documented yet, so stop on any last record not covered here.

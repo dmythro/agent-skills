@@ -6,7 +6,7 @@ Auto-approval patterns for Claude Code `settings.json` covering CodeRabbit CLI c
 
 - `Bash(command:*)` -- colon-star matches the command prefix with any arguments (including none)
 - `*` cannot match shell operators (`&&`, `||`, `;`, `|`)
-- Patterns cover both the full binary name and the `cr` alias where included. Only the install script creates `cr`; a Homebrew install has `coderabbit` alone, so there the `cr` lines are inert
+- Patterns cover both the full binary name and the `cr` alias where included. The install script and npm create `cr`; a Homebrew install has `coderabbit` alone, so there the `cr` lines are inert
 
 ## Recommended: Broad Patterns
 
@@ -17,6 +17,7 @@ Read-only or local-only commands -- no code leaves the machine, no quota is cons
   "permissions": {
     "allow": [
       "Bash(coderabbit auth status)",
+      "Bash(coderabbit auth status --agent)",
       "Bash(coderabbit doctor)",
       "Bash(coderabbit stats:*)",
       "Bash(coderabbit review findings:*)",
@@ -28,7 +29,12 @@ Read-only or local-only commands -- no code leaves the machine, no quota is cons
       "Bash(coderabbit code autopilot status:*)",
       "Bash(coderabbit code autofix status:*)",
       "Bash(coderabbit api me:*)",
+      "Bash(coderabbit api repositories:*)",
+      "Bash(coderabbit api pull-requests:*)",
+      "Bash(coderabbit code diff:*)",
+      "Bash(coderabbit code files:*)",
       "Bash(cr auth status)",
+      "Bash(cr auth status --agent)",
       "Bash(cr doctor)",
       "Bash(cr stats:*)",
       "Bash(cr review findings:*)",
@@ -39,7 +45,11 @@ Read-only or local-only commands -- no code leaves the machine, no quota is cons
       "Bash(cr code show:*)",
       "Bash(cr code autopilot status:*)",
       "Bash(cr code autofix status:*)",
-      "Bash(cr api me:*)"
+      "Bash(cr api me:*)",
+      "Bash(cr api repositories:*)",
+      "Bash(cr api pull-requests:*)",
+      "Bash(cr code diff:*)",
+      "Bash(cr code files:*)"
     ]
   }
 }
@@ -47,7 +57,7 @@ Read-only or local-only commands -- no code leaves the machine, no quota is cons
 
 ### Why These Are Safe
 
-- `auth status` -- exact match (no `:*`), reports login state only
+- `auth status`, `auth status --agent` -- exact matches (no `:*`), report login state only
 - `doctor` -- local diagnostics (runtime, storage, git metadata, update policy, connectivity)
 - `stats` -- local review statistics
 - `review findings` -- replays the **cached** findings from the last review (`:*` covers `--dir <path>`); no new analysis, no upload, no quota. The prefix also matches `--clear`, which only dismisses local cached findings -- no code or quota effect
@@ -55,7 +65,8 @@ Read-only or local-only commands -- no code leaves the machine, no quota is cons
 - `usage` -- reads the included-review allowance and billing period (`:*` covers `--agent`); spends nothing. Its aliases `coderabbit --usage` and `coderabbit review --usage` do not match this pattern -- call `coderabbit usage` instead of allowlisting a `review` prefix
 - `pullrequest` -- reads CodeRabbit's existing threads and prompts on a PR (`--show-threads`, `--show-prompts`, `--agent`); runs no review, uploads no code
 - `code ls`, `code show`, `code autofix status` (v0.9.1; `code autopilot status` on v0.9.0, an alias since) -- read cloud task state only; the docs mark `ls` and `show` safe to rerun freely. Both status patterns are keyed on the action word, so they cannot match `on`, `off`, `resume` or `recover`
-- `api me` (v0.9.3, internal preview) -- prints the stored API key's owner and organization (`:*` covers `--org-id`); keyed on `me`, so later Platform API subcommands do not match
+- `api me` (v0.9.3), `api repositories`, `api pull-requests` (after v0.9.3) -- Platform API reads (`setup.md`, Platform API): the key's owner, repositories, settings exports, pull requests and their review state. Each is keyed on its subcommand, so `api request`, which can write, does not match. `--api-key-file` goes before the subcommand (`coderabbit api --api-key-file <path> me`), so that form matches nothing here and prompts
+- `code diff`, `code files` (v0.9.7) -- print a task's stored patch or read its workspace, starting no turn; the docs mark both safe to rerun. Applying the patch (`| git apply`) is a separate command
 
 ## Review Runs (Opt-In)
 
@@ -78,7 +89,7 @@ Running a review uploads the diff to CodeRabbit's service and consumes an hourly
 
 Keying on an explicit scope flag in first position (`--committed`, `--uncommitted`, or `--base` for full-branch reviews) keeps the canonical invocations (`coderabbit review --committed --base main --agent`, etc.) auto-approved while a bare `coderabbit review` still prompts -- the deliberate-scope nudge. The hidden `--type <scope>` alias still runs a review, so it gets no pattern: it prompts like any unscoped run.
 
-**Caveat**: `:*` matches all remaining arguments, so a review command that appends `--api-key <key>` (or `--use-credits`, which bills the run) would also auto-approve -- prefix patterns cannot exclude a later flag (compare the re-request Caveat in the `git-pr` allowlist). Stored auth (`coderabbit auth login`) makes inline keys unnecessary on a developer machine; in environments where inline keys actually appear (headless/CI), omit these patterns and approve review runs manually.
+**Caveat**: `:*` matches all remaining arguments, so a review command that appends `--api-key <key>`, `--use-credits` (which bills the run) or `--context <path>` (which uploads more files) would also auto-approve -- prefix patterns cannot exclude a later flag (compare the re-request Caveat in the `git-pr` allowlist). Stored auth (`coderabbit auth login`) makes inline keys unnecessary on a developer machine; in environments where inline keys actually appear (headless/CI), omit these patterns and approve review runs manually.
 
 ## Not Included (Manual Approval Required)
 
@@ -101,4 +112,8 @@ Keying on an explicit scope flag in first position (`--committed`, `--uncommitte
 - **`coderabbit code handoff`** (v0.8.1; the v0.8.0 top-level `coderabbit handoff` still works as a hidden alias) -- uploads a session summary, an optional plan, and the discovered session transcript to a new CodeRabbit Cloud task
 - **`coderabbit code skills import`** (v0.8.1) -- uploads local agent skills to the cloud Coding Agent library; `--scope organization` publishes them to the whole org, and `--yes` skips the confirmation
 - **`coderabbit review --api-key ...`** -- inline credentials: never add a pattern targeting them, and note the opt-in review prefixes above cannot *exclude* them (see their Caveat); skip those patterns where inline keys are a real risk
+- **`coderabbit verify`** (v0.9.7) and **`verify setup ...`** -- uploads the selected change to a hosted sandbox and runs the app, on Verify credits once the beta waiver ends; `setup` edits the sandbox, its scripts and its secrets
+- **`coderabbit api request`** (after v0.9.3) -- any API operation; `-X` or `--input` turns it into a write
+- **`coderabbit code fix`** and **`code plan --implement`** (after v0.9.3) -- each starts a billed turn; `fix` repairs CI, comments or conflicts on the task's PR
+- **`coderabbit code queue`**, **`settings`**, **`side-chats`**, **`schedules`**, **`outputs`**, **`notifications`**, **`pin`**/**`unpin`**, **`unarchive`** (after v0.9.3) -- each reads by default, but its prefix also matches the write: `queue --resume` restarts paused billed work, `settings` renames the task or switches its mode or review, `side-chats --close` and `schedules --delete --yes` remove things, `outputs --save` writes a local file, `notifications --all-events` changes Slack preferences for every task in the organization
 - **Bare `coderabbit` / `cr`** -- runs an unscoped review of all changes; make scope explicit instead
