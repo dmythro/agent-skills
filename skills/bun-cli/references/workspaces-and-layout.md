@@ -63,9 +63,9 @@ Two settings decide how `node_modules` is laid out -- the linker and the global 
 | | `hoisted` | `isolated` |
 |---|---|---|
 | Layout | npm-style flat `node_modules` | symlinks into `node_modules/.bun/` (pnpm-style) |
-| Phantom dependencies | resolve silently | fail in workspace code; an installed package still resolves one through `node_modules/.bun/node_modules` unless `hoist = false` (below) |
+| Phantom dependencies | resolve silently | fail in workspace code, except a dependency the root declares; an installed package still resolves one through `node_modules/.bun/node_modules` unless `hoist = false` or the global store serves it (below) |
 
-Isolated installs give each workspace package access to only its own declared dependencies,
+Isolated installs give each workspace package access to only its own and the root's declared dependencies,
 preventing the monorepo pitfall where code works locally (a sibling workspace installed the
 package) but breaks in production.
 

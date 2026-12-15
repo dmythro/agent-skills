@@ -69,10 +69,11 @@ const count = await archive.extract("./output")
 await archive.extract("./output", { glob: ["src/**", "!node_modules/**"] })
 ```
 
-`extract()` creates the target directory and keeps every entry inside it: a leading `/` is
-dropped and `..` resolves without climbing out (`/a` and `../a` land as `output/a`), and a symlink
-whose target is absolute or climbs out is skipped, yet still counted. Windows always skips
-symlinks. `files()` loads contents into memory, returns regular files only, and keys them by the
+`extract()` creates the target directory, drops a leading `/` and resolves `..` without climbing
+out (`/a` and `../a` land as `output/a`), and skips a symlink entry whose target is absolute or
+climbs out -- still counted, unless a `glob` was passed. It is no containment boundary: it writes
+through a symlink already in the destination, so extract an untrusted archive into a fresh
+directory (verified on 1.4.5). Windows always skips symlinks. `files()` loads contents into memory, returns regular files only, and keys them by the
 raw entry names, `/` and `..` included -- sanitize a name before writing it to disk yourself, and
 prefer `extract()` for large archives. As of v1.4.4, `extract(dir, { glob })` and `files()`
 reject a truncated or corrupted archive, like `extract(dir)`; 1.4.3 resolved with the entries
