@@ -53,7 +53,8 @@ GATE:  a billable request needs an explicit loop instruction or a `loop <= N` po
        approval for the billable review request". A yes runs `R tick N` once: it posts that one
        request and reports a failure it sees later without retrying it. A CodeRabbit round closed
        in its threads (7) gets no ask and no offer, except the large-PR full-review offer under 7
-READ:  `R tick N` with that instruction or policy, else as GATE says; each read passes on the
+READ:  `R tick N` with that instruction or policy (where the host forbids self-polling: `R rerequest N`,
+       then `R wait N` in the BACKGROUND), else as GATE says; each read passes on the
        BOT_BOUNCES and BOT_BOUNCE_AT the last one printed (--bounces, --bounce-at)
 prev_head = ""; round = 0; fails = 0
 repeat:
