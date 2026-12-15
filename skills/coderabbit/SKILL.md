@@ -1,12 +1,12 @@
 ---
 name: coderabbit
 description: >-
-  CodeRabbit CLI local reviews, .coderabbit.yaml tuning, and cloud tasks
-  (coderabbit code). Use when reviewing local changes before a push or PR,
-  installing or driving the coderabbit/cr CLI, iterating fix-and-verify
-  within its hourly limits, starting or following a cloud task, or reducing
-  review noise. Not for PR-side review rounds and threads (git-pr), commits
-  (git-commit) or CI status (git-ci)
+  CodeRabbit CLI local reviews, .coderabbit.yaml configuration, and cloud
+  tasks (coderabbit code). Use when reviewing local changes before a push or
+  PR, installing or driving the coderabbit/cr CLI, iterating fix-and-verify
+  within its hourly limits, starting or following a cloud task, creating or
+  tuning .coderabbit.yaml, or reducing review noise. Not for PR-side review
+  rounds and threads (git-pr), commits (git-commit) or CI status (git-ci)
 ---
 
 # CodeRabbit CLI and Configuration
