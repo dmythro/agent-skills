@@ -1,18 +1,31 @@
 # Package Manager Command Matrix
 
-Checked against bun 1.3.14, npm 11.19.0, pnpm 11.21.0 and yarn 4.18.0 -- by execution where the command runs outside its native project type, and against the tool's own help output otherwise. Where a manager lacks a capability the gap is stated rather than papered over with an approximation.
+Verified (versions: the `SKILL.md` pin line) by execution where the command runs outside its native project type, and against the tool's own help output otherwise. Where a manager lacks a capability the gap is stated rather than papered over with an approximation.
 
-**Use the project's own manager.** This page is a cross-manager reference, not a menu: in a Bun project run the bun column, in a pnpm project the pnpm column. A manager the project does not use may not be installed on the machine at all, and where it is, it resolves by its own rules and can leave a second lockfile or a differently-shaped `node_modules` behind. Every capability here exists in all four; the `SKILL.md` Capability Matrix is the per-manager index.
+## Capability Matrix
 
-## Detection
+Read down the project's column and use nothing else (`SKILL.md`, Critical Rule 1). Blank means the manager has no such command -- the workaround in the notes stays inside that manager.
 
-```bash
-node -p "require('./package.json').packageManager || 'unset'" 2>/dev/null
-ls bun.lock bun.lockb package-lock.json pnpm-lock.yaml yarn.lock deno.lock 2>/dev/null
-cat .yarnrc.yml 2>/dev/null    # present => yarn berry (v2+), absent with yarn.lock => yarn classic
-```
+| Capability | bun | npm | pnpm | yarn (berry) |
+|---|---|---|---|---|
+| Registry metadata | `bun info <pkg> [prop]` | `npm view <pkg> <field>` | `pnpm view <pkg> <field>` | `yarn npm info <pkg> -f <fields>` |
+| Why installed | `bun why <pkg>` | `npm why <pkg>` | `pnpm why <pkg>` | `yarn why <pkg> --peers` |
+| Installed tree | `bun pm ls --all` | `npm ls --all` | `pnpm list --depth Infinity` | `yarn info -A -R` |
+| Peer validation | `scripts/peer-check.ts` (`dependency-audit.md`) | `npm ls --all --json` -> `.problems` | **`pnpm peers check`** | `yarn explain peer-requirements <hash>` |
+| Advisories | `bun audit --json` | `npm audit --json` | `pnpm audit --json` | `yarn npm audit --json` |
+| Outdated | `bun outdated` (table only) | `npm outdated --json` | `pnpm outdated --format json` | -- |
+| Versions in a range | `bun info <pkg> versions` + `Bun.semver` | `npm view '<pkg>@<range>' version` | `pnpm view <pkg> versions --json` + filter | `yarn npm info <pkg> -f versions --json` + filter |
+| Lockfile check | `bun install --frozen-lockfile --dry-run` | `npm ci --dry-run` | `pnpm install --frozen-lockfile --lockfile-only` | `yarn install --immutable` |
+| Read package.json | `bun pm pkg get <field>` | `npm pkg get <field>` | `pnpm pkg get <field>` | read the file |
+| Run a tool | `bunx <tool>` | `npx <tool>` | `pnpm dlx <tool>` | `yarn dlx <tool>` |
 
-`packageManager` wins over the lockfile when they disagree -- it is what Corepack and CI enforce, so a lockfile from a different manager is stale state, not the source of truth. Multiple lockfiles in one repo is a finding in itself: report it.
+The range-filter recipes for each manager: `release-notes.md`, Step 1.
+
+**`jq` ships with no manager.** These recipes use it (and `gh`, `release-notes.md`): check `command -v jq gh` before relying on them, and without `jq` parse with the project's own runtime.
+
+## Yarn Classic (v1)
+
+The yarn column is berry (v2+); Yarn Classic is a different CLI (`yarn.lock` with no `.yarnrc.yml`). Classic keeps the npm-style surface -- `yarn outdated`, `yarn info <pkg>`, `yarn audit --json`, `yarn why <pkg>` (no `--peers`), `yarn list`, `yarn upgrade-interactive`, and `yarn install --frozen-lockfile` rather than `--immutable`. Running berry's `yarn npm info` or `yarn dlx` against v1 simply fails.
 
 ## Interactive Upgrade (User-Driven)
 
@@ -27,11 +40,34 @@ The picking step belongs to the user; these are documented so the delta can be r
 
 Without `--latest` (bun, pnpm) a non-interactive update stays inside the ranges already declared. Interactive pickers show the latest available version alongside the in-range one, so a major can still be selected deliberately. When the delta contains a major nobody expected, the question to ask is which of the three happened: `--latest`, an interactive pick, or a hand edit to `package.json`.
 
+## Frozen Install and Drift
+
+The Lockfile check row validates that `package.json` and the lockfile agree. A failure means someone edited a version by hand without reinstalling: resolve that before validating anything downstream. What each one writes:
+
+- **bun and npm** give a true dry run: `bun install --frozen-lockfile --dry-run` and `npm ci --dry-run` fail on disagreement and touch nothing on disk. On Bun before v1.4.4 `--dry-run` still ran lifecycle scripts (1.4.3 ran `postinstall`; `bun-cli` skill), so it is not a safe unasked check there.
+- **pnpm splits the job.** `pnpm install --dry-run` previews what an install would change while writing nothing; `--frozen-lockfile` is the validation and installs as a side effect, so pair it with `--lockfile-only` to check without linking `node_modules`.
+- **yarn has no dry run here.** `yarn install --immutable` fails fast on drift and installs while doing it, so run it only where installing is acceptable.
+
+The verification gate (`SKILL.md`, Phase 6) is the installing form: `bun install --frozen-lockfile`, `npm ci`, `pnpm install --frozen-lockfile`, `yarn install --immutable`.
+
+## Binary Lockfile (bun.lockb)
+
+`bun.lockb` produces no readable diff. Either snapshot the resolved tree before and after with `bun pm ls --all` and diff the snapshots, or convert the project once to the text lockfile that has been the default since Bun 1.2:
+
+```bash
+cp bun.lockb /tmp/bun.lockb.bak                                      # the only copy once converted
+bun install --save-text-lockfile --frozen-lockfile --lockfile-only   # writes bun.lock, removes bun.lockb
+```
+
+`--frozen-lockfile --lockfile-only` keeps the conversion to a re-encoding: no resolution beyond what the lockfile already pins, and no touching `node_modules`. Without them the same command is free to resolve new versions, which changes the delta being measured.
+
+**The conversion removes `bun.lockb` itself** (observed on Bun 1.4.5), so the backup is the only copy of the old resolution if the new `bun.lock` turns out wrong -- convert only on the user's yes, and keep the backup. Verify the converted file (`bun install --frozen-lockfile --dry-run` succeeds against it, and the resolved versions match the pre-conversion `bun pm ls --all` snapshot); removing the backup is the user's call. On an existing text lockfile the same `--frozen-lockfile --lockfile-only` pair writes nothing: exit `0` in sync, `1` when `package.json` changed.
+
 ## Outdated
 
 | Manager | Command | Machine-readable |
 |---------|---------|------------------|
-| bun     | `bun outdated` | **No.** `--json` is accepted and silently ignored; the table prints regardless |
+| bun     | `bun outdated` | **No** (through 1.3.x). `--json` is accepted and silently ignored; the table prints regardless |
 | npm     | `npm outdated --json` | Yes. Add `--all` for transitive, `--long` for extra fields |
 | pnpm    | `pnpm outdated --format json` | Yes. `--long` adds the repo link, `--compatible` limits to in-range, `-r` for workspaces |
 | yarn    | none | Berry dropped `yarn outdated`; there is no replacement |
@@ -67,16 +103,13 @@ Bun's table carries the same three columns as `Current | Update | Latest`.
 
 **`bun info` requires a `package.json` in the working directory** and fails with `error: Bun could not find a package.json file to install from` otherwise -- including for plain registry reads. Inside a project this never comes up, so `bun info` is the default there; `npm view` is for ad-hoc lookups from an arbitrary directory.
 
-Two further `bun info` behaviors worth knowing before scripting it:
-
-- **A missing property is an error, not empty output.** `bun info <pkg> deprecated` on a healthy package prints `error: Property deprecated not found` and exits `1`. The absence *is* the good news -- do not report it as a failed lookup. `npm view` prints nothing and exits `0`.
-- **A range resolves to one version.** `bun info 'graphql@16' version` returns `16.14.2`, the highest match -- not the list. Enumerate with `bun info <pkg> versions` plus a `Bun.semver.satisfies` filter.
+Two further `bun info` behaviors, before scripting it: a missing property is an error, not empty output (the `deprecated` case: `SKILL.md`, Phase 1), and a range resolves to one version, not the list (`release-notes.md`, Step 1).
 
 Fields worth requesting:
 
 ```bash
 npm view <pkg> repository.url homepage --json          # where the release notes live
-npm view <pkg> dist-tags.latest                        # never dist-tags -- canary tags pollute it
+npm view <pkg> dist-tags.latest                        # never the first dist-tag: some packages carry dozens of canary and experimental tags
 npm view <pkg>@<version> engines peerDependencies --json   # upgrade blockers -- pin the version
 npm view <pkg>@<version> deprecated                    # empty output means not deprecated
 npm view <pkg> time --json                             # publish date per version
@@ -84,8 +117,6 @@ npm view '<pkg>@>=16.8.0 <17' version                  # every version in a rang
 ```
 
 **Pin the version on any field that varies between releases** -- `engines`, `peerDependencies`, `peerDependenciesMeta`, `deprecated`. Unversioned, they describe the `latest` release, which is neither what is installed nor necessarily what you are upgrading to, and the wrong range yields a confidently wrong verdict. For what is *installed*, skip the registry entirely and read `node_modules/<pkg>/package.json`. Version-independent fields (`repository`, `homepage`, `time`) are safe unpinned.
-
-The range form is how Phase 2 enumerates the versions crossed. Quote it -- the shell will otherwise eat the comparison operators.
 
 ## Why Is This Installed
 
@@ -105,7 +136,7 @@ graphql@16.8.0
 
 ## Peer Conflicts
 
-The capability all four have, at four levels of quality. All output below is from the same deliberately broken tree: `graphql@17.0.2` installed against `graphql-tag@2.12.6`, which peers `^16.0.0` and below.
+The capability all four have, at four levels of quality -- do not assume one carries to another. pnpm and yarn are purpose-built: both name the requiring package, the wanted range and the installed version, and both report peer problems during install, so the install output is worth reading rather than discarding. npm has no dedicated command; bun has the weakest story. All output below is from the same deliberately broken tree: `graphql@17.0.2` installed against `graphql-tag@2.12.6`, which peers `^16.0.0` and below.
 
 ### pnpm -- purpose-built, exits non-zero
 
@@ -166,7 +197,7 @@ npm error     graphql-tag@"2.12.6" from the root project
 warn: incorrect peer dependency "graphql@17.0.2"
 ```
 
-Non-fatal, absent from `bun outdated` and `bun pm ls`, and it never says which package wanted the range. Use the `Bun.semver` peer check in `dependency-audit.md`, which reproduces what `pnpm peers check` reports.
+Non-fatal, absent from `bun outdated`, `bun pm ls` and any machine-readable output, and it never says which package wanted the range. Run the skill's `scripts/peer-check.ts` (`dependency-audit.md`, Whole-Tree Peer Check), which reproduces what `pnpm peers check` reports.
 
 ## Audit
 
@@ -177,26 +208,16 @@ Non-fatal, absent from `bun outdated` and `bun pm ls`, and it never says which p
 | pnpm    | `pnpm audit --json [--audit-level <sev>]` |
 | yarn    | `yarn npm audit --json [--severity high] [-R] [--no-deprecations]` |
 
-`bun audit --json` emits an object keyed by package name; the version banner goes to stderr, so piping to `jq` is safe:
+`bun audit --json` emits an object keyed by package name. bun writes its banner to stderr and data to stdout, so piping to `jq` needs no stripping:
 
 ```bash
 bun audit --json | jq -r 'to_entries[] | "\(.key): \(.value | map(.severity) | join(","))"'
+bun audit --json | jq 'to_entries[] | {pkg: .key, advisories: [.value[] | {severity, title, vulnerable_versions}]}'
 ```
 
-Advisory objects carry `id`, `url` (the GHSA page), `title`, `severity`, `vulnerable_versions` and `cvss`. `vulnerable_versions` is the field that matters when deciding whether the upgrade in hand actually resolves the advisory.
+Advisory objects carry `id`, `url` (the GHSA page), `title`, `severity`, `vulnerable_versions` and `cvss`. `vulnerable_versions` is the field that matters when deciding whether the upgrade in hand actually resolves the advisory. The other managers answer the same question with their own output shapes -- read the shape before writing a filter.
 
 `bun pm scan` scans the lockfile for vulnerabilities without needing an installed tree.
-
-## Frozen Install and Drift
-
-```bash
-bun install --frozen-lockfile          # also --dry-run to check without writing
-npm ci --dry-run
-pnpm install --frozen-lockfile
-yarn install --immutable
-```
-
-A failure here means `package.json` and the lockfile disagree -- someone edited a version by hand without reinstalling. Resolve that before validating anything downstream.
 
 ## Workspaces
 
@@ -207,20 +228,20 @@ A failure here means `package.json` and the lockfile disagree -- someone edited 
 | yarn    | `yarn workspaces foreach -A` | `yarn workspace <name> <cmd>` |
 | npm     | `--workspaces` | `-w <name>` |
 
-Every workspace `package.json` enters the delta. A dependency upgraded in one workspace and not another is a duplicate-major risk, not a cosmetic inconsistency.
+A dependency upgraded in one workspace and not another is a duplicate-major risk, not a cosmetic inconsistency.
 
 ## Supply-Chain Cooldowns
 
-All four managers now support declining freshly published versions, which is why a resolver may refuse a version that exists:
+All four managers now support declining freshly published versions, which is why a resolver may refuse a version that exists -- held back deliberately, not broken:
 
 | Manager | Flag |
 |---------|------|
-| bun     | `--minimum-release-age=<seconds>` |
+| bun     | `--minimum-release-age=<val>`: a number is seconds; units such as `3d` or `90m` as of v1.4.4 (`bun-cli` skill) |
 | npm     | `--min-release-age <days>`, `--min-release-age-exclude <pkg\|glob>`, `--before <date>` |
 | pnpm    | `minimumReleaseAge` config setting, re-applied to lockfile entries on install unless `--trust-lockfile` is passed; pairs with `--trust-policy` |
 | yarn    | Time gate applied by default on `yarn up`; `--no-time-gate` disables it |
 
-When an expected version does not appear in a resolution, check the publish date with `npm view <pkg> time --json` before concluding the registry is wrong.
+When an expected version does not appear in a resolution, check the publish date (`npm view <pkg> time --json`, `bun info <pkg> time --json`) before concluding the registry is wrong. A same-day publish deserves a second look.
 
 ## Manager-Agnostic Tools
 
@@ -233,7 +254,7 @@ Useful where a manager has a gap, and worth naming explicitly since they detect 
 | `knip` | Unused dependencies, exports and files | 6.x, active |
 | `depcheck` | Unused dependencies | Last published 2025-08 -- prefer knip |
 
-`knip` and `depcheck` report peer-required packages as unused. Their output is a candidate list for investigation, never a removal list -- see `dependency-audit.md`.
+`knip` and `depcheck` report peer-required packages as unused (`dependency-audit.md`, Step 4).
 
 ## Deno
 

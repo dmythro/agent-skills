@@ -56,9 +56,9 @@ find node_modules -name package.json -exec jq -r --arg t "<pkg>" \
 
 **Do not add `-maxdepth` to that command.** pnpm's isolated layout stores real manifests at `node_modules/.pnpm/<name>@<version>[_<peerhash>]/node_modules/<name>/package.json` -- five levels down. A `-maxdepth 3` written for a flat npm tree returns *nothing* under pnpm and reports "no package requires this peer", which is the same silent-empty failure as a glob that matches no files. Bun's `--linker isolated` mode nests the same way, as does any yarn PnP project (which has no `node_modules` at all -- use `yarn why <pkg> --peers` there).
 
-Cheaper still, when the manager offers it: `pnpm peers check` lists every unmet peer with its requester, and `yarn why <pkg> --peers` reports peer-driven requirements directly.
+Cheaper still, when the manager offers it: `pnpm peers check` or `yarn why <pkg> --peers` (`package-managers.md`, Peer Conflicts).
 
-**Do not use `npm view <pkg> peerDependencies` for this.** Without a version specifier it returns the metadata of the registry's `latest`, which is not what is installed -- so a project on `payload@3.88` reading a newer `payload`'s peers gets the wrong range and the wrong verdict. Installed manifests carry the exact version's peers, cost no network call, and cover transitive packages that a `package.json` scan never reaches. Where the registry is genuinely the right source -- checking what a *future* version would require -- pin the version explicitly: `npm view <pkg>@<version> peerDependencies --json`.
+**Do not use `npm view <pkg> peerDependencies` for this.** Without a version specifier it returns the metadata of the registry's `latest`, which is not what is installed -- so a project on `payload@3.88` reading a newer `payload`'s peers gets the wrong range and the wrong verdict (`package-managers.md`, Registry Metadata). Installed manifests carry the exact version's peers, cost no network call, and cover transitive packages that a `package.json` scan never reaches. Where the registry is genuinely the right source -- checking what a *future* version would require -- pin the version explicitly: `npm view <pkg>@<version> peerDependencies --json`.
 
 A hit means the package is mandatory regardless of how the application code looks. Peer dependencies are the contract between a plugin and its host: the host declares the peer, the application must supply it, and the plugin never bundles it. Zero imports in application code is the *expected* state, not evidence of redundancy.
 
@@ -68,7 +68,7 @@ Check `peerDependenciesMeta` before deciding -- a peer marked `"optional": true`
 jq '.peerDependenciesMeta' node_modules/<host-pkg>/package.json
 ```
 
-Only reach for the registry when asking what a *different* version declares, and pin that version when you do: `bun info <host-pkg>@<version> peerDependenciesMeta` (or `npm view <host-pkg>@<version> peerDependenciesMeta --json`). An unpinned registry read answers a question about `latest`, which is rarely the question being asked.
+Only reach for the registry when asking what a *different* version declares, and pin that version when you do: `bun info <host-pkg>@<version> peerDependenciesMeta` (or `npm view <host-pkg>@<version> peerDependenciesMeta --json`).
 
 ### Step 3: Is it referenced anywhere an import grep would miss
 
@@ -96,7 +96,7 @@ bun install --frozen-lockfile   # then the full gate sequence: typecheck, build,
 
 A removal that passes typecheck and build can still break at runtime -- packages loaded by convention fail on boot, not at compile time. Run the smoke check before reporting a removal as validated.
 
-**Unused-dependency tools do not perform Steps 2 and 3.** `knip` and `depcheck` report peer-required packages as unused, which is exactly how a mandatory peer gets deleted. Their output is a candidate list to run through this tree, never a removal list.
+**Unused-dependency tools do not perform Steps 2 and 3.** `knip` and `depcheck` report peer-required packages as unused, which is exactly how a mandatory peer gets deleted: their output is a candidate list to run through this tree (`SKILL.md`, Critical Rule 5).
 
 ## What Blocks an Upgrade
 
@@ -106,9 +106,9 @@ The registry's `latest` is what exists, not what installs. The ceiling is set by
 
 Use the peer scan from Step 2 above -- it lists every installed package that constrains the target, at the versions actually installed. The narrowest range in that output is the **peer** ceiling, which is only one of several: `engines`, an override, or a deprecation can cap the same package independently and lower. Clear the peer ceiling and then check the rest (Ceilings that are not peer ranges, below) before reporting a version as reachable.
 
-For the whole tree at once rather than one package, run the peer check below.
+For the whole tree at once rather than one package, run the peer check (Whole-Tree Peer Check, below).
 
-Then confirm against the resolver, which reports the conflict with its full chain:
+In an npm project, confirm against the resolver, which reports the conflict with its full chain (other managers: `package-managers.md`, Peer Conflicts):
 
 ```bash
 npm install --dry-run --no-audit --no-fund
@@ -141,80 +141,38 @@ Overrides deserve a specific look: a forced version in `overrides` (npm/bun), `r
 
 ## Whole-Tree Peer Check (bun)
 
-**Only needed in Bun projects.** pnpm ships `pnpm peers check`, yarn reports `YN0060` at install with a hash for `yarn explain peer-requirements`, and npm surfaces `.problems` via `npm ls --all --json`. Bun alone warns once, does not fail, and never names the package that required the range.
+**Only needed in Bun projects**: the other managers name the requiring package themselves, and bun's install warning does not (`package-managers.md`, Peer Conflicts).
 
-This resolves every installed peer range against what is installed, names both sides, and exits non-zero on a problem -- matching what `pnpm peers check` gives pnpm users. Save as `peer-check.ts`:
+`scripts/peer-check.ts` resolves every installed peer range against what is installed, names both sides, and exits non-zero on a problem -- matching what `pnpm peers check` gives pnpm users:
 
-```typescript
-import { Glob } from "bun";
-
-const installed = new Map<string, string>();
-const peers: { from: string; dep: string; range: string; optional: boolean }[] = [];
-
-// Separate patterns: a Bun.Glob brace alternative cannot contain "/".
-// The .bun/* pairs cover --linker isolated, and need dot:true to be seen at all.
-const PATTERNS = [
-  "*/package.json",
-  "@*/*/package.json",
-  ".bun/*/node_modules/*/package.json",
-  ".bun/*/node_modules/@*/*/package.json",
-];
-for (const pattern of PATTERNS) {
-  for await (const rel of new Glob(pattern).scan({ cwd: "node_modules", onlyFiles: true, dot: true })) {
-    const pkg = await Bun.file(`node_modules/${rel}`).json().catch(() => null);
-    if (!pkg?.name || !pkg.version) continue;
-    installed.set(pkg.name, pkg.version);
-    for (const [dep, range] of Object.entries(pkg.peerDependencies ?? {})) {
-      peers.push({
-        from: `${pkg.name}@${pkg.version}`,
-        dep,
-        range: range as string,
-        optional: pkg.peerDependenciesMeta?.[dep]?.optional === true,
-      });
-    }
-  }
-}
-
-let bad = 0;
-for (const p of peers) {
-  const have = installed.get(p.dep);
-  if (!have) {
-    if (!p.optional) { console.log(`MISSING  ${p.from} needs ${p.dep}@${p.range}`); bad++; }
-    continue;
-  }
-  if (!Bun.semver.satisfies(have, p.range)) {
-    console.log(`CONFLICT ${p.from} needs ${p.dep}@${p.range} -- installed ${have}`);
-    bad++;
-  }
-}
-console.log(bad === 0 ? "peers ok" : `${bad} peer problem(s)`);
-process.exit(bad === 0 ? 0 : 1);
+```bash
+bun {skill_dir}/scripts/peer-check.ts
 ```
 
 ```text
-$ bun run peer-check.ts
 CONFLICT graphql-tag@2.12.6 needs graphql@^0.9.0 || ... || ^16.0.0 -- installed 17.0.2
 1 peer problem(s)
 ```
 
-`peerDependenciesMeta[dep].optional` is honoured: an optional peer that is simply absent is not a problem, while an optional peer that is installed at a non-satisfying version still is.
+A required peer that is not installed prints a `MISSING` line. `peerDependenciesMeta[dep].optional` is honoured: an optional peer that is simply absent is not a problem, while an optional peer that is installed at a non-satisfying version still is.
 
-Verified against both bun linkers. Under `--linker isolated` the top-level patterns match **nothing** -- real manifests live at `node_modules/.bun/<name>@<version>[+hash]/node_modules/<name>/package.json`, and because `.bun` is a dot directory `scan` skips it entirely without `dot: true`. Either omission yields "peers ok" on a tree with a real conflict. In a workspace monorepo, run it per workspace or extend the patterns to each `*/node_modules`.
+Verified against both bun linkers. Under `--linker isolated` the top-level patterns match **nothing** -- real manifests live at `node_modules/.bun/<name>@<version>[+hash]/node_modules/<name>/package.json`, and because `.bun` is a dot directory `scan` skips it entirely without `dot: true`. Either omission yields "peers ok" on a tree with a real conflict. In a workspace monorepo, run it from each workspace directory.
+
+**Writing a `Bun.Glob` scan of your own** (like Step 2's): brace alternatives cannot contain `/`. `{*,@*}/package.json` matches fine, but `{*,@*/*}/package.json` matches nothing and reports no error, so a scan over `node_modules` silently returns zero packages and every check built on it reports success. Use one pattern per shape. The same silent zero hits dot directories -- `node_modules/.pnpm` as well as `.bun` -- without `dot: true` (above).
 
 ## Duplicate Majors
 
 Two copies of a stateful library in one tree is a runtime bug, not a bundle-size issue: React hooks fail across copies, ORM clients hold separate pools, `instanceof` checks fail across module instances.
 
 ```bash
-npm ls <pkg> --all | grep -E '<pkg>@' | sort -u
-bun why <pkg> --depth 3
+npm ls <pkg> --all | grep -E '<pkg>@' | sort -u     # bun: SKILL.md, Phase 1
 ```
 
 Duplicates after an upgrade usually mean one dependent still requires the old major. Options, in preference order: upgrade the lagging dependent; wait for it to widen its range; use an override with an explicit note on why it is safe and when to remove it. Never add an override silently.
 
 ## Type Package Alignment
 
-`@types/*` majors track their runtime package's major. After upgrading a runtime package, check its types partner moved with it:
+After upgrading a runtime package, check its `@types/*` partner moved with it (`SKILL.md`, Phase 1):
 
 ```bash
 npm view @types/<pkg> version
