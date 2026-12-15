@@ -1,13 +1,13 @@
 # CodeRabbit Configuration
 
-Tuning CodeRabbit for low-noise, high-signal reviews via `.coderabbit.yaml`, plus the PR-side commands that control review behavior. Optimized here for strongly-typed, well-linted projects where style/lint feedback is redundant and only high-level findings (logic, security, contracts) earn their place. The [review-command](https://docs.coderabbit.ai/reference/review-commands) page was last read on 2026-11-01; how a PR-side round runs is the `git-pr` skill's.
+Tuning CodeRabbit for low-noise, high-signal reviews via `.coderabbit.yaml`, plus the PR-side commands that control review behavior. Optimized here for strongly-typed, well-linted projects where style/lint feedback is redundant and only high-level findings (logic, security, contracts) earn their place. The [review-command](https://docs.coderabbit.ai/reference/review-commands) page and the [changelog](https://docs.coderabbit.ai/changelog) were last read on 2026-12-15; how a PR-side round runs is the `git-pr` skill's.
 
 ## Config Precedence
 
 From most to least authoritative:
 
 1. **Global overrides** (org admins, CodeRabbit dashboard) -- enforced everywhere
-2. **Repository `.coderabbit.yaml`** -- the copy on the **feature branch under review**; when present it replaces repo UI settings entirely (no per-key merge)
+2. **Repository `.coderabbit.yaml`** -- the copy on the **feature branch under review**; when present it replaces repo UI settings entirely (no per-key merge). On GitHub Cloud (2026-11-11) a repository's **Configuration source** setting can read it from the default branch or a named branch instead, so a PR cannot change its own review rules; `Auto` keeps the old behaviour
 3. **Central configuration** -- `.coderabbit.yaml` in the organization's `coderabbit` repository
 4. **Repository UI settings** (app.coderabbit.ai)
 5. **Organization settings**
@@ -33,6 +33,10 @@ coderabbit config apply proposal.yaml --base <hash> --dry-run   # preview, then 
 ```
 
 Bare `coderabbit config` is an interactive guided flow; `--detailed` adds path instructions. Prefer the low-noise template below over a generated proposal for typed and linted projects, and hand-edit from there.
+
+### Configuration V3 (2026-11-21)
+
+On GitHub Cloud a repository opts in with `version: 3` at the top of `.coderabbit.yaml` or `.coderabbit.config.ts`: settings are regrouped by what they control (`reviews.behavior.profile`), and path instructions and custom pre-merge checks become Markdown files under `.coderabbit/`, one per rule (the `.coderabbit/` directory itself also works beside a V2 file since 2026-11-13; a nested one applies to its folder). **Never add `version: 3` to a V2 file alone**: many keys move, and V3 turns off some features, including the built-in title and description checks -- follow the [migration guide](https://docs.coderabbit.ai/configuration/guides/migrate-to-v3). Files without the line stay V2, like the template below; `config validate` reads V3 files against `schema.v3.json` (v0.9.9 `config --help`).
 
 ## Low-Noise Template (Typed + Linted Projects)
 
@@ -93,8 +97,7 @@ reviews:
     languagetool: {enabled: false}
     # keep semgrep, gitleaks, actionlint, shellcheck enabled (default true)
 
-  finishing_touches:
-    docstrings: {enabled: false}
+  finishing_touches:              # docstrings retired 2026-11-11; its keys are ignored
     unit_tests: {enabled: false}
 
 knowledge_base:
@@ -132,7 +135,7 @@ The `auto_pause_after_reviewed_commits` default is a common "CodeRabbit stopped 
 
 **With `enabled: true` + `auto_incremental_review: true` (the defaults), `git push` is a review request** of whatever the branch holds, and marking a draft ready is one too: push finished work once (`git-pr` skill, Critical Rule 3 and `references/bot-review-loop.md`, One Push Per Round).
 
-**The template turns `auto_incremental_review` off: one full review per PR, then the threads.** The first review runs when the PR opens or is marked ready; later pushes are stamped `Review skipped: incremental reviews are disabled` and spend nothing, and the thread answers verify each round of fixes (`git-pr` skill, `references/bot-review-loop.md`, Fixes Confirmed in the Thread).
+**The template turns `auto_incremental_review` off: one full review per PR, then the threads.** The first review runs when the PR opens or is marked ready; later pushes are stamped `Review skipped: incremental reviews are disabled` and spend nothing, and the thread answers verify each round of fixes (`git-pr` skill, `references/bot-review-loop.md`, Fixes Confirmed in the Thread). CodeRabbit **may still check a skipped push against its earlier findings** and resolve a thread it confirms, editing the root comment to end `✅ Addressed in commit <sha>` ([docs](https://docs.coderabbit.ai/pr-reviews/when-reviews-run#review-new-pushes), 2026-12-15); a thread confirmed from a reply ends `✅ Confirmed as addressed by @<user>` instead (both observed 2026-12-14 on a repo with incremental reviews off). An open thread may still need work or a manual check.
 
 ## PR-Side Commands
 
@@ -140,16 +143,18 @@ Posted as PR comments (except `ignore`):
 
 | Command | Effect |
 |---------|--------|
-| `@coderabbitai review` | **Incremental** review -- new changes since the last review only |
+| `@coderabbitai review` | **Incremental** review -- new changes since the last review only. `--use-credits` **bills** it past the allowance (user's explicit yes only); `--with-config` plus a fenced YAML block changes settings for that review alone |
 | `@coderabbitai full review` | Full from-scratch review of all files in the PR |
 | `@coderabbitai pause` / `resume` | Stop / restart automatic reviews on this PR |
 | `@coderabbitai ignore` | In the PR **description**: permanently disable auto-review for the PR |
-| `@coderabbitai resolve` | Resolve **all** CodeRabbit review threads, including ones it left open because it still disagrees. Only works as a new top-level PR comment, not as a thread reply, and with `reviews.auto_approvals.allow_author_approval: false` (top-level `reviews.allow_author_approval` is a deprecated alias) the PR author cannot use it on their own PR |
+| `@coderabbitai resolve` | As a top-level PR comment: resolve **all** CodeRabbit review threads, including ones it left open because it still disagrees (with Automatic Approvals on it can also approve); with `reviews.auto_approvals.allow_author_approval: false` (top-level `reviews.allow_author_approval` is a deprecated alias) the PR author cannot post that form on their own PR. **As a reply in a CodeRabbit thread** (docs, 2026-12-15; top-level only on 2026-11-01): resolves only that thread, for any author. The whole comment must be the command |
 | `@coderabbitai fix comments` | Fix comments: apply fixes for unresolved findings once, as a commit to the PR branch (`fix comments stacked pr`: on a new branch, as a stacked PR). Aliases `fix` and `fix-comments`; of the `autofix` forms only `autofix stacked pr` still means this. Needs write access, the Essentials plan or above, and `reviews.finishing_touches.autofix.enabled` (on by default) |
-| `@coderabbitai autofix` / `autofix resume` / `autofix stop` | Turn Autofix (formerly Autopilot; the same self-pushing loop as the CLI's `code autofix`, `cloud-tasks.md`) on for the PR, restart it after a pause, or turn it off -- it keeps fixing CodeRabbit findings, failing required CI and merge conflicts until the PR is ready. Aliases `autopilot`, `auto-fix`, `auto fix`; a plain-language request such as "take this PR to completion" also turns it on (docs, 2026-11-01). **On 2026-10-27 the same page listed bare `autofix` as an alias of Fix comments** -- never post it expecting a one-off fix (`fix comments` is that), and name the exact command, not the feature, when asking the user to approve one |
+| `@coderabbitai autofix` / `autofix resume` / `autofix stop` | Turn Autofix (formerly Autopilot; the same self-pushing loop as the CLI's `code autofix`, `cloud-tasks.md`) on for the PR, restart it after a pause, or turn it off -- it keeps fixing CodeRabbit findings, failing required CI and merge conflicts until the PR is ready. Aliases `autopilot`, `auto-fix`, `auto fix`; a plain-language request such as "take this PR to completion" also turns it on (docs, 2026-11-01). **Each repair bills Agent credits** (it is declined without credits or Agent usage billing): the user's explicit yes only. **On 2026-10-27 the same page listed bare `autofix` as an alias of Fix comments** -- never post it expecting a one-off fix (`fix comments` is that), and name the exact command, not the feature, when asking the user to approve one |
 | `@coderabbitai fix-ci` / `resolve merge conflict` / `simplify` | Write to the PR: fix failing CI (a stacked PR, or a commit with `fix-ci commit`; on GitLab Cloud merge requests too since 2026-11-02, not self-managed GitLab), resolve conflicts with the base branch as a commit, or apply simplifications. Each needs write access, its `reviews.finishing_touches.*` switch (`simplify` is off by default) and the Team plan or above (`simplify`: Essentials on public repos) |
 | `@coderabbitai approve` | Resolve **all** CodeRabbit threads, like `resolve`, and approve the PR when [Automatic Approvals](https://docs.coderabbit.ai/pr-reviews/automatic-approvals) is on (`reviews.auto_approvals.enabled`: off by default, Essentials and above) -- with it off, the threads are still resolved. That approval counts toward the provider's required approvals, and the same setting makes CodeRabbit submit request-changes reviews for actionable findings. Top-level comment only; an author can run it on their own PR while `reviews.auto_approvals.allow_author_approval` stays on (the default) |
-| `@coderabbitai rate limit` | Remaining PR review allowance + next availability -- **consumes no review** (aliases `rate-limit`, `limits`, `quota`). Answers within seconds, even while rate-limited: "Your next review will be available in N minutes". It is still a PR comment, a write needing approval (`rate-limits.md`, Reading the Live Allowance) |
+| `@coderabbitai rate limit` | Remaining PR review allowance + next availability -- **consumes no review** (aliases `rate-limit`, `limits`, `quota`). Answers within seconds, even while rate-limited: "Your next review will be available in N minutes". **Gone from the command reference by 2026-12-15**, whose rate-limit page now suggests a plain question such as `@coderabbitai reviews remaining?`, answered as a chat. Either is a PR comment, a write needing approval (`rate-limits.md`, Reading the Live Allowance) |
+| `@coderabbitai track` / `fixed` | Thread replies on a thread a **person** started: track their comment as a finding re-checked on each later review, or ask now whether it is fixed. In CodeRabbit's own threads they do nothing; those resolve as above |
+| `@coderabbitai verify` | Runtime-tests the reviewed PR in a sandbox (Verify, beta since 2026-11-17): free during the beta and trials, otherwise an estimated 4--6 Agent credits a test -- the user's explicit yes only |
 | `@coderabbitai configuration` | Dump the resolved config with per-setting sources |
 | `@coderabbitai generate configuration` | Open a PR adding a `.coderabbit.yaml` |
 
@@ -163,7 +168,7 @@ Every review run -- automatic incremental on push, `@coderabbitai review`, or `f
 knowledge_base:
   opt_out: false                # true disables the knowledge base entirely
   code_guidelines:
-    enabled: true               # auto-ingests CLAUDE.md, .cursorrules, .claude/rules/ (a rule's `paths` frontmatter scopes it), etc.
+    enabled: true               # auto-ingests CLAUDE.md, .cursorrules, .claude/rules/ (a rule's `paths` frontmatter scopes it), and since 2026-11-19 a SKILL.md in an agent skills folder at the root (.claude/skills/*/SKILL.md), etc.
     filePatterns: []            # add custom guideline files, e.g. "docs/STANDARDS.md"
   learnings:
     scope: "auto"               # local | global | auto (repo-local for public, org-wide for private)
