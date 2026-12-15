@@ -121,6 +121,8 @@ const hasher = new Bun.CryptoHasher(algorithm: string)
 
 SHA3 (`'sha3-*'`) and SHAKE (`'shake128'`/`'shake256'`) require Bun v1.3.13+. The same SHA3 variants are also available through Node's `crypto.createHash('sha3-256')` and WebCrypto `crypto.subtle.digest('SHA3-256', data)`. WebCrypto also gained X25519 key agreement via `crypto.subtle.deriveBits()` (v1.3.13+).
 
+RSA signatures in `node:crypto` take these digests too as of v1.4.5: `sign('sha3-256', data, rsaKey)` and `createSign('sha512-256')` work, where 1.4.4 threw `ERR_OSSL_RSA_UNKNOWN_ALGORITHM_TYPE` for SHA-3, `sha512-224`, `sha512-256`, and `ripemd160`.
+
 ### Interface
 
 ```typescript

@@ -14,10 +14,10 @@ description: >-
 
 **Which Bun runtime API to reach for instead of a Node.js built-in or an npm package, and the rules that keep Bun code correct across releases.** This file holds the rules and the API map; the References table names the file with the signatures, options and version notes for each topic, and the Bun doc page beside it. Bun runs TypeScript natively -- `bun file.ts`, no `tsc`, `ts-node` or build step -- and running never type checks: that is `bun check` (v1.4.3+, `bun-cli` skill).
 
-**Verified against Bun v1.4.4** (2026-10-22). Features are tagged with the version that
-introduced them (`v1.4+`, `v1.4.1+`, `v1.4.2+`, `v1.4.3+`, `v1.4.4+`). Where a release changed
-existing behavior, both behaviors are stated so this skill stays correct on older projects --
-check `bun --version` before relying on a version-tagged item.
+**Verified against Bun v1.4.5** (2026-11-19). Features are tagged with the version that
+introduced them (`v1.4+`, `v1.4.1+`, `v1.4.2+`, `v1.4.3+`, `v1.4.4+`, `v1.4.5+`). Where a
+release changed existing behavior, both behaviors are stated so this skill stays correct on
+older projects -- check `bun --version` before relying on a version-tagged item.
 
 ## Version Guide: What Each 1.4.x Release Changes
 
@@ -28,6 +28,7 @@ check `bun --version` before relying on a version-tagged item.
 | **1.4.2** (2026-09-05) | Nothing (bugfix release) | `.json()` rejects with the `JSON.parse` message; CMYK / YCCK JPEGs decode | You are on 1.4.1 |
 | **1.4.3** (2026-10-10) | `Bun.FetchSession`, `Bun.ModuleGraph`, `CompressionStream` levels, `If-Range`, `fetch({ proxy: false })` | A per-request `checkServerIdentity` costs a connection per request, an unawaited rejected `fetch()` exits 1, `ALL_PROXY` and wider `NO_PROXY` syntax apply, the code-generation flag is enforced, `sql.begin()` rejects rolled-back transactions | You need per-client TLS or proxy settings, or hit 1.4.1-era bugs (`promisify(setTimeout)`, keep-alive `ECONNRESET`s) |
 | **1.4.4** (2026-10-22) | `bun:sqlite` functions and update hooks, `SQL.camel` transforms, `sql.json()`, working `query.cancel()`, PostgreSQL `COPY` streams, server `ws.pause()`, `error(error, ws)`, extglob in `Bun.Glob`, `createWebSocketStream()` | WebSocket close codes (`1005`, `1006`, `1001`) and `ws` events, glob meaning of `*(...)` / `{1..3}`, mTLS needs `requestCert`, multi-statement SQLite errors throw, `Bun.hash()` without data throws | You use `bun:sqlite`, `Bun.SQL`, `ws`, or WebSocket servers -- and leave 1.4.3 if you stream JSONL |
+| **1.4.5** (2026-11-19) | Nothing (security release: lsquic, c-ares, SQLite 3.54.1, llhttp, BoringSSL) | A custom TLS root must permit the chain (`INVALID_PURPOSE`, `PATH_LENGTH_EXCEEDED`), an expired leaf of an unknown issuer reports `CERT_HAS_EXPIRED`, SQLite refuses `ALTER TABLE` on `rowid` / `oid` / `_rowid_` columns (Linux, Windows) | Always: it fixes HTTP/3, TLS, DNS, and Zstandard vulnerabilities, and RSA signatures over SHA-3 -- test private-CA connections first |
 
 **Default to the newest patch.** Each patch fixes regressions from the ones before it (listed per
 release in the migration references), so pinning an older "known good" 1.4.x keeps known bugs.
@@ -125,5 +126,5 @@ Skill references are under `references/`; Bun's own docs under `node_modules/bun
 | Cookies, CSRF | -- | `runtime/cookies.mdx`, `runtime/csrf.mdx` |
 | String-eval lockdown (v1.4.3+) | `bun-cli` skill | `runtime/code-generation-from-strings.mdx` |
 | Node.js compatibility | -- | `runtime/nodejs-compat.mdx` |
-| Every API 1.4.0 through 1.4.4 added, with its doc page | `new-in-1.4.md` | -- |
-| What changed under existing code: 1.3 to 1.4.0; 1.4.1 and 1.4.2; 1.4.3; 1.4.4 | `migration-1.4.md`; `migration-1.4.1-1.4.2.md`; `migration-1.4.3.md`; `migration-1.4.4.md` | -- |
+| Every API 1.4.0 through 1.4.5 added, with its doc page | `new-in-1.4.md` | -- |
+| What changed under existing code: 1.3 to 1.4.0; 1.4.1 and 1.4.2; 1.4.3; 1.4.4; 1.4.5 | `migration-1.4.md`; `migration-1.4.1-1.4.2.md`; `migration-1.4.3.md`; `migration-1.4.4.md`; `migration-1.4.5.md` | -- |

@@ -2,9 +2,14 @@
 
 ## bun:sqlite
 
-Built-in SQLite3 with zero dependencies. Faster than `better-sqlite3`. Bundles SQLite 3.53.4 on
-Linux and Windows (as of Bun v1.4.3); on macOS it loads the system SQLite (3.54.0 on macOS 27),
-which `Database.setCustomSQLite(path)` replaces before the first `new Database()`.
+Built-in SQLite3 with zero dependencies. Faster than `better-sqlite3`. Bundles SQLite 3.54.1 on
+Linux and Windows as of Bun v1.4.5 (3.53.4 in 1.4.3 and 1.4.4); on macOS it loads the system
+SQLite (3.54.0 on macOS 27), which `Database.setCustomSQLite(path)` replaces before the first
+`new Database()`.
+
+**Changed in 1.4.5:** SQLite 3.54.1 refuses to `ALTER TABLE` add, rename, or drop a column named
+`rowid`, `oid`, or `_rowid_` (`cannot add rowid alias: rowid`); macOS's 3.54.0 still allows it
+(`migration-1.4.5.md`).
 
 **Changed in 1.4.3:** statements with more than 65535 parameters bind correctly -- a 70,000-value
 `IN (...)` threw `expected 4464 values, received 70000`, and named parameters past the limit were

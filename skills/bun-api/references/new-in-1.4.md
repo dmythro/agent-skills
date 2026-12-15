@@ -1,8 +1,9 @@
 # New in Bun 1.4.x
 
 **A compact index of the APIs each 1.4.x release added** -- reach for these when the task fits,
-then read the linked doc before writing code. Untagged rows landed in 1.4.0. What each release
-changed under existing code is in `migration-1.4.md` (1.4.0) and the per-release files beside it.
+then read the linked doc before writing code. Untagged rows landed in 1.4.0; 1.4.2 and 1.4.5
+added none. What each release changed under existing code is in `migration-1.4.md` (1.4.0) and
+the per-release files beside it.
 
 | API | Use it for | Doc (`node_modules/bun-types/docs/`) |
 |---|---|---|

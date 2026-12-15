@@ -232,7 +232,7 @@ bun unlink             # Unregister current package
 
 `bun link <name>` has never edited `package.json`; the 1.4.3 help wrongly listed `--save` as the
 default. `--dry-run` takes effect on `bun link` and `bun unlink` as of v1.4.4 -- before, both
-accepted it and still wrote (release notes). On 1.4.4 even a bare `bun link --dry-run` prints
+accepted it and still wrote (release notes). On 1.4.4 and 1.4.5 even a bare `bun link --dry-run` prints
 `dry run: would link "<name>"` and registers nothing, although the shipped `snippets/cli/link.mdx`
 says the flag has no effect on that form; check the output before relying on either. For a
 directory in the repository, prefer a `link:./path` dependency (see Version Specifiers).
@@ -322,10 +322,11 @@ bun publish [flags]
 | `--access public/restricted` | Set package access level |
 | `--otp code` | One-time password for 2FA |
 | `--auth-type legacy/web` | Auth type |
-| `--token token` | Auth token |
 | `--registry url` | Custom registry URL |
 | `-r, --recursive` | Publish every workspace package not on the registry yet, dependencies first (v1.4.4+) |
 | `-F, --filter pattern` | Publish only the matching workspace packages (v1.4.4+) |
+
+There is no `--token` flag: 1.4.4 and later exit 1 with `bun publish has no --token flag`. The token comes from `NPM_CONFIG_TOKEN` or an `.npmrc` `_authToken` line (`pm/cli/publish.mdx`).
 
 Since v1.3.14, `bun publish` auto-detects the package `README` and sends its contents as npm registry metadata.
 

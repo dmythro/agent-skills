@@ -5,7 +5,7 @@
 
 `bun check` (v1.4.3+) is a port of typescript-go built into Bun. It reads `tsconfig.json`,
 reports the errors `tsc` from TypeScript 7 reports (the exact version is
-`process.versions.typescript`, `7.0.2` in Bun 1.4.3 and 1.4.4), uses every CPU core, and never
+`process.versions.typescript`, `7.0.2` in Bun 1.4.3 through 1.4.5), uses every CPU core, and never
 writes a file. It replaces `tsc --noEmit`. Keep `tsc` only to emit `.d.ts` files.
 
 **Changed in 1.4.4:** 1.4x to 7.8x faster on large projects (MUI `docs`: 10.3 s to 1.3 s, 11.2 GB

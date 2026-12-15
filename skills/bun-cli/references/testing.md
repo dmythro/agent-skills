@@ -41,9 +41,7 @@ bun test [flags] [file/dir patterns...]
 | `--reporter name` | `junit` (requires `--reporter-outfile`) or `dots` only -- **not** `default`, `spec`, `tap`, or `json` |
 | `--reporter-outfile path` | Output file, required with `--reporter=junit` |
 | `--dots` | Shorthand for `--reporter=dots` |
-| `--verbose` | Verbose output |
-| `--silent` | Suppress output |
-| `--no-color` | Disable color output |
+| `NO_COLOR=1` (environment) | Disable color output. `bun test` has no `--verbose`, `--silent`, or `--no-color`: it ignores them without a word (1.4.5), and a test's `console.log` still prints |
 | `--env-file path` | Load env file |
 | `--cwd path` | Set working directory |
 | `--path-ignore-patterns pattern` | Exclude paths from test discovery (v1.3.11+) |
