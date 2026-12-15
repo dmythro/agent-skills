@@ -8,7 +8,7 @@ SQLite (3.54.0 on macOS 27), which `Database.setCustomSQLite(path)` replaces bef
 `new Database()`.
 
 **Changed in 1.4.5:** SQLite 3.54.1 refuses to `ALTER TABLE` add, rename, or drop a column named
-`rowid`, `oid`, or `_rowid_` (`cannot add rowid alias: rowid`); macOS's 3.54.0 still allows it
+`rowid`, `oid`, or `_rowid_` on a rowid table (`cannot add rowid alias: rowid`; `WITHOUT ROWID` tables are exempt); macOS's 3.54.0 still allows it
 (`migration-1.4.5.md`).
 
 **Changed in 1.4.3:** statements with more than 65535 parameters bind correctly -- a 70,000-value

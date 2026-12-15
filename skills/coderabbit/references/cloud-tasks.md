@@ -52,7 +52,7 @@ One JSON object per line, each with a `type`. The first record is a `status` wit
 | Exit | Means |
 |------|-------|
 | `0` | `complete` |
-| `1` | `error`, or `action_required` for `authenticate` / `authorize_github` |
+| `1` | `error`, `action_required` for `authenticate` / `authorize_github`, or `diff` with its patch `omitted` (not a failure, below) |
 | `3` | `action_required`: `answer_question` |
 | `4` | `action_required`: `resume` (rerun `code resume --agent <task>`) or `read_answer` (never rerun `ask`) |
 | `130`, `143` | Killed by a signal; no last record |

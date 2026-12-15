@@ -101,7 +101,7 @@ Bun's table carries the same three columns as `Current | Update | Latest`.
 | pnpm    | `pnpm view <pkg> <field...>` (npm-compatible) |
 | yarn    | `yarn npm info <pkg> -f <fields> --json` |
 
-**`bun info` reads the registry from any directory on Bun 1.4.4 and 1.4.5.** Bun 1.3.14 required a `package.json` in the working directory and failed with `error: Bun could not find a package.json file to install from` otherwise, even for plain registry reads; there, use `npm view` for a lookup outside a project.
+**`bun info` reads the registry from any directory on Bun 1.4.4 and 1.4.5.** Bun 1.3.14 required a `package.json` in the working directory and failed with `error: Bun could not find a package.json file to install from` otherwise, even for plain registry reads; there, run it from a directory that has one.
 
 Two further `bun info` behaviors, before scripting it: a missing property is an error, not empty output (the `deprecated` case: `SKILL.md`, Phase 1), and a range resolves to one version, not the list (`release-notes.md`, Step 1).
 

@@ -44,7 +44,7 @@ bun install [flags]
 | `--cpu`, `--os`, `--libc` | Override architecture / OS / libc (`glibc`, `musl`; `--libc` v1.4.4+) for optional dependencies (`*` for all) -- `--libc musl` installs the native packages of an Alpine image from a glibc machine |
 | `--env-file path`, `--no-env-file` | Env files for lifecycle scripts and config; every package manager command takes them (v1.4.4+) |
 | `--use-system-ca` | Trust the OS certificate store for registry requests (v1.4.4+ on package manager commands; `NODE_USE_SYSTEM_CA=1` before) |
-| `--cafile path`, `--ca pem` | Trust a private registry's CA (also bunfig `cafile`, `NODE_EXTRA_CA_CERTS`). As of v1.4.5 a root with `pathlen:0`, a `clientAuth`-only extended key usage, `CA:FALSE`, or an unknown critical extension fails with `INVALID_PURPOSE downloading package manifest <pkg>` (or `PATH_LENGTH_EXCEEDED`, `UNHANDLED_CRITICAL_EXTENSION`); 1.4.4 trusted it. Reissue the root rather than disabling verification |
+| `--cafile path`, `--ca pem` | Trust a private registry's CA (also bunfig `cafile`, `NODE_EXTRA_CA_CERTS`). As of v1.4.5 a root that signs an intermediate despite `pathlen:0` or `CA:FALSE`, or carries a `clientAuth`-only extended key usage or an unknown critical extension, fails with `INVALID_PURPOSE downloading package manifest <pkg>` (or `PATH_LENGTH_EXCEEDED`, `UNHANDLED_CRITICAL_EXTENSION`); 1.4.4 trusted it. Reissue the root rather than disabling verification |
 | `-a, --analyze` | Install every dependency reachable from the given files, via Bun's bundler |
 | `--only-missing` | Only add to package.json if not already present |
 | `--network-concurrency N` | Max concurrent network requests (default 64 as of v1.4.4; 48 before) |
