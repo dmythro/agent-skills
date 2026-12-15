@@ -234,12 +234,14 @@ The flag may also precede `run` (`bun --parallel run build lint`) -- both forms 
 
 ## Auto-Install
 
-Off by default. When enabled, Bun automatically installs missing imports at runtime:
+On by default when there is no `node_modules`: `install.auto` defaults to `"auto"`, so a script run
+without one installs its imports on the fly. Values: `"auto"`, `"force"` (even with `node_modules`),
+`"fallback"` (local first, then install what is missing), `"disable"`:
 
 ```toml
-# bunfig.toml
+# bunfig.toml -- where downloads must never happen
 [install]
-auto = true
+auto = "disable"
 ```
 
 Or per-run: `bun --install=fallback file.ts`
