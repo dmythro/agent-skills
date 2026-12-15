@@ -36,16 +36,16 @@ The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks 
 
 ## Agents
 
-| Agent | Global rules file | Skills (`skills add -g`) | Sub-agent on a cheaper model |
-|---|---|---|---|
-| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `model:` in `~/.claude/agents/*.md`, or the Agent tool's `model` |
-| Codex | `~/.codex/AGENTS.md` (`$CODEX_HOME`) | `~/.agents/skills` | `model`, `model_reasoning_effort` in `~/.codex/agents/*.toml`; defaults under `[agents]` in `config.toml` |
-| opencode | `$XDG_CONFIG_HOME/opencode/AGENTS.md` (`~/.config/opencode`) | `~/.config/opencode/skills`; also reads `~/.claude/skills`, `~/.agents/skills` | `model: provider/model` in the agent's frontmatter or its `opencode.json` entry |
-| Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/skills`; `~/.agents/skills` wins | Experimental (`experimental.enableAgents`): `model:` in `~/.gemini/agents/*.md` |
-| Antigravity | `~/.gemini/GEMINI.md` (shared with Gemini CLI) | `~/.gemini/config/skills` (sources disagree: check) | `model: flash` (or `pro`, `inherit`) in `~/.gemini/config/agents/*.md` |
-| T3 Code | None: a GUI over the agents above, each with its own files | -- | The agent's own |
+| Agent | Global rules file | Skills (`skills add -g`) |
+|---|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills` |
+| Codex | `~/.codex/AGENTS.md` (`$CODEX_HOME`) | `~/.agents/skills` |
+| opencode | `$XDG_CONFIG_HOME/opencode/AGENTS.md` (`~/.config/opencode`) | `~/.config/opencode/skills`; also reads `~/.claude/skills`, `~/.agents/skills` |
+| Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/skills`; `~/.agents/skills` wins |
+| Antigravity | `~/.gemini/GEMINI.md` (shared with Gemini CLI) | `~/.gemini/config/skills` (sources disagree: check) |
+| T3 Code | None: a GUI over the agents above, each with its own files | -- |
 
-Without a `model`, a sub-agent inherits its parent's. Delegate searches, lookups and mechanical edits with a brief that names the goal, the files and what done looks like; keep decisions and review on the strongest model.
+**When to delegate is a rule, not setup**: it belongs in the shared rules file. A sub-agent without a model inherits its parent's; where an agent fixes sub-agent models in files rather than per call (Codex `~/.codex/agents/*.toml`, opencode an agent's `model`, Antigravity `model: flash` in `~/.gemini/config/agents/`), set a cheaper one there on the user's request.
 
 ## Traps
 
