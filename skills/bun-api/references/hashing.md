@@ -221,6 +221,9 @@ const hash = await Bun.password.hash('password', {
 const valid = await Bun.password.verify('password', hash)  // true/false
 ```
 
+A password over 72 bytes is hashed with SHA-512 before bcrypt, where npm `bcrypt` truncates it, so
+such a password's hash does not verify across the two.
+
 ### Argon2id (Default)
 
 ```typescript
