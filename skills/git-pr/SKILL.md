@@ -181,7 +181,7 @@ bash {skill_dir}/scripts/bot-review.sh <copilot|coderabbit> tick <PR>   # re-req
 | `0` | Clean | Done |
 | `2` | Not clean | Review Comment Handling |
 | `3` | Retry: still running, or accepted but unanswered (slow or silently unavailable) | Re-run |
-| `4` | Failed; the tick already cooled down ~5 min and re-requested | Re-run to poll; escalate only when it repeats |
+| `4` | Failed; `BOT_RETRIED=1` means a retry is in flight | Re-run to poll; without it, the retry is a new request |
 | `5` | Not applicable: not GitHub, the re-request errored, or the check says the review was skipped | Stop; on a stacked PR, post `@coderabbitai review` when its turn comes |
 | `6` | Rate-limited | CodeRabbit: wait out the window (`references/bot-review-limits.md`). Copilot hard weekly limit: stop and report the reset date |
 | `7` | Fixes confirmed in the thread (CodeRabbit) | Request nothing (Critical Rule 8) |
