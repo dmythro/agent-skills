@@ -94,23 +94,10 @@ working directory. `dryRun = true` applies to every package manager command, `bu
 `bun pm pack`, `bun prune`, `bun dedupe`, and `bun audit fix` included, and `env = false` turns off
 `.env` loading for them too (release notes and `runtime/bunfig.mdx`).
 
-### Formatter (v1.4.4+)
+### Formatter and Test Runner
 
-```toml
-[fmt]
-printWidth = 100                    # every Prettier option, by its camelCase name; a flag wins
-semi = false
-singleQuote = true
-sortImports = true                  # off by default; also sortTailwindcss, sortPackageJson, jsdoc
-ignorePatterns = ["vendor/", "**/*.gen.ts"]
-
-[[fmt.overrides]]
-files = ["*.test.ts", "scripts/**"]
-options = { printWidth = 120 }
-```
-
-`bun fmt` uses the nearest `bunfig.toml` with a `[fmt]` section, walking up from the working
-directory; an unknown key exits `2`. See `formatting.md`.
+`[fmt]` (v1.4.4+): `formatting.md`, Configuration. `[test]`, coverage keys and thresholds
+included: `testing.md`, Coverage Configuration and Test Configuration in bunfig.toml.
 
 ### Scoped Registries
 
@@ -132,27 +119,6 @@ directory; an unknown key exits `2`. See `formatting.md`.
 [install.registry]
 url = "https://registry.npmjs.org/"
 token = "$NPM_TOKEN"
-```
-
-### Test Configuration
-
-```toml
-[test]
-root = "./"                         # Test root directory
-preload = ["./test/setup.ts"]       # Scripts to run before tests
-timeout = 5000                      # Default test timeout (ms)
-bail = 0                            # Stop after N failures (0 = unlimited)
-rerunEach = 1                       # Run each test N times
-smol = false                        # Reduce memory usage
-
-# Coverage
-coverage = false
-coverageReporter = ["text"]         # "text" and/or "lcov" -- "json" is rejected
-coverageDir = "./coverage"
-coveragePathIgnorePatterns = ["node_modules", "test"]
-# Fractions 0-1, PLURAL keys -- singular keys (line/function) are silently ignored.
-# `statements` is accepted but not enforced. A bare number sets lines and functions.
-coverageThreshold = { lines = 0.8, functions = 0.8 }
 ```
 
 ### Bundle Configuration
@@ -208,15 +174,5 @@ react-relay = { graphql = "bun-macro-relay/bun-macro-relay.tsx" }
 
 ### Trusted Dependencies
 
-In `package.json` (not bunfig.toml):
-```json
-{
-  "trustedDependencies": [
-    "esbuild",
-    "@prisma/client",
-    "sharp"
-  ]
-}
-```
-
-Only these packages can run lifecycle scripts (postinstall, etc.). This is a security feature unique to Bun.
+`trustedDependencies` lives in `package.json`, not `bunfig.toml`: `install-and-lockfile.md`,
+Lifecycle Scripts.

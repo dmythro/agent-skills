@@ -39,7 +39,7 @@ bun run [flags] <script|file> [args...]
 | `--check` | Type check first; nothing runs on a type error. A file checks itself and its imports; a `package.json` script checks the whole project (v1.4.3+) |
 | `--disallow-code-generation-from-strings[=strict]` | Make `eval()` and `new Function()` throw `EvalError`; `=strict` also blocks `node:vm`, `data:` imports, and the other string-to-code paths -- see below (v1.4.3+) |
 | `--shell bun\|system` | Which shell to use for scripts (macOS/Linux default: system; Windows: bun) |
-| `--bun` | Force Bun runtime instead of Node.js |
+| `--bun` | Force Bun runtime instead of Node.js for scripts whose shebang names `node` -- some tools (Next.js) run on Node even under `bun run`; `[run] bun = true` in `bunfig.toml` makes it the default |
 | `--cwd path` | Set working directory |
 | `--filter pattern` | Run in specific workspace(s) |
 | `--if-present` | Don't error if script is missing |
@@ -48,7 +48,8 @@ bun run [flags] <script|file> [args...]
 
 ### Script Resolution Order
 
-When you run `bun <name>`:
+`bun run dev` and `bun dev` both work; the short form needs a name no Bun command uses. When you
+run `bun <name>`:
 1. package.json `"scripts"` field
 2. `node_modules/.bin/` binaries
 3. File on disk (with TypeScript/JavaScript extensions)
@@ -56,8 +57,8 @@ When you run `bun <name>`:
 
 ### Watch vs Hot
 
-- `--watch` — Kills and restarts the process on file changes. Clean state.
-- `--hot` — Reloads modules in-place without restarting. Preserves global state, open connections, etc. Uses `module.hot` API for cleanup handlers.
+- `--watch` -- Kills and restarts the process on file changes. Clean state.
+- `--hot` -- Reloads modules in-place without restarting. Preserves global state, open connections, etc. Uses `module.hot` API for cleanup handlers.
 
 Add `--check` (v1.4.3+) to type check before every restart: `bun --watch --check src/index.ts`.
 After a type error Bun waits for the next change instead of running the file. `--hot --check`
@@ -101,7 +102,7 @@ All flags available when running files directly:
 | `--smol` | Reduce memory usage |
 | `--env-file path` | Load env file |
 | `--preload module` | Preload modules before execution |
-| `--inspect` | Enable debugger |
+| `--inspect` | Enable debugger (WebSocket; connect via Chrome DevTools) |
 | `--inspect-wait` | Wait for debugger before execution |
 | `--inspect-brk` | Break on first line |
 | `--cpu-prof` | CPU profiling |
@@ -122,6 +123,8 @@ All flags available when running files directly:
 | `--experimental-http2-fetch` | Offer HTTP/2 (h2) in `fetch()` TLS ALPN (v1.3.14+) |
 | `--experimental-http3-fetch` | Honor `Alt-Svc: h3` and upgrade `fetch()` to HTTP/3 (v1.3.14+) |
 | `--use-system-ca` | Trust the system's certificate authorities (v1.3.14+) |
+
+Linux `perf` integration: `BUN_JSC_logJITCodeForPerf=1 bun file.ts`.
 
 ## bunx
 
@@ -207,6 +210,9 @@ Bun automatically:
 
 Running `bun ./index.html` serves this with all linked assets automatically bundled and served. TypeScript and JSX are transpiled on the fly. No `vite.config.ts`, `webpack.config.js`, or any configuration needed.
 
+`--port 3000` and `--host 0.0.0.0` work with a space as of v1.4.4; Bun 1.4.3 ignored them unless
+written `--port=3000`, and served on port 3000 regardless.
+
 ## Parallel and Sequential Script Execution
 
 Run multiple scripts concurrently or in strict order:
@@ -228,7 +234,7 @@ The flag may also precede `run` (`bun --parallel run build lint`) -- both forms 
 
 ## Auto-Install
 
-When enabled, Bun automatically installs missing imports at runtime:
+Off by default. When enabled, Bun automatically installs missing imports at runtime:
 
 ```toml
 # bunfig.toml
