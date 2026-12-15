@@ -10,7 +10,7 @@ GitHub only. Commands checked against `gh` v2.103.2 `--help` (2026-10-27); v2.10
 gh pr create --base {parent_branch} --title "feat: ..." --body "Stacked on #{parent}. ..."
 ```
 
-- **CodeRabbit skips the child by default.** Auto-review fires only on PRs based on the default branch (plus `auto_review.base_branches` patterns), so the child's `CodeRabbit` status reads `Review skipped: reviews are disabled for this base branch`, behind a green check (`bot-review.sh coderabbit status` exit `5`). An explicit `@coderabbitai review` comment still runs a full review on it (observed 2026-08-27). Post it when it is the child's turn in the bucket, since it spends a PR review like any other. To review stacks automatically instead, add `base_branches: [".*"]` under `auto_review` in `.coderabbit.yaml`.
+- **CodeRabbit skips the child by default.** Auto-review fires only on PRs based on the default branch (plus `auto_review.base_branches` patterns), so the child's `CodeRabbit` status reads `Review skipped: reviews are disabled for this base branch`, behind a green check (`bot-review.sh coderabbit status {child}` exit `5`). An explicit `@coderabbitai review` comment still reviews it -- the whole diff the first time (observed 2026-08-27), then only commits pushed since (`@coderabbitai full review` starts over). Post it when it is the child's turn in the bucket, since it spends a PR review like any other. To review stacks automatically instead, add `base_branches: [".*"]` under `auto_review` in `.coderabbit.yaml`.
 - **Name the parent in the child's body.** The base branch is the only other link, and it changes when the stack is merged.
 
 ## Before Every Merge: Detect the Stack

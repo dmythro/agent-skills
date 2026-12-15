@@ -47,7 +47,7 @@ Enterprise stays at 12/hr unless the contract enrolls in adaptive limits. The en
 
 ## Reading the Live Allowance
 
-**Which plan row applies is something you must be told** -- `coderabbit usage` and the PR-side API never name the tier. Declare it in the **Code Review Policy** (`git-pr` skill), in the repo's AGENTS.md/CLAUDE.md or globally for every repo. It decides how many PRs can be non-draft at once, how many rounds to budget, and how much iteration belongs in the CLI lane instead. Re-plan when a trial lapses: a queue tuned for 10 reviews/hour stalls at 5. Undeclared, take the floor from observed behaviour (`bot-review.sh coderabbit bucket`, `git-pr` skill) rather than assuming the best case.
+**Only a posted review names the plan** -- its run-configuration block (below): read it before asking. `coderabbit usage` and the PR-side API never name the tier, so declare it in the **Code Review Policy** (`git-pr` skill), in the repo's AGENTS.md/CLAUDE.md or globally for every repo. It decides how many PRs can be non-draft at once, how many rounds to budget, and how much iteration belongs in the CLI lane instead. Re-plan when a trial lapses: a queue tuned for 10 reviews/hour stalls at 5. Undeclared, take the floor from observed behaviour (`bot-review.sh coderabbit bucket`, `git-pr` skill) rather than assuming the best case.
 
 The live figures:
 

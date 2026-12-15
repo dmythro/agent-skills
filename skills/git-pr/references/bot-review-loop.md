@@ -24,7 +24,7 @@ Detail: `review-bots.md` for `status`, `tick`, `requested`, `rerequest` and `fai
 
 **`status`, `tick` and `wait` end with a `NAME=value` line for each value the last read set** -- a separate process keeps no shell variables:
 
-- `BOT_WAIT_UNTIL=<epoch>`, with every `6`: when to retry (`sleep-until <epoch>`). Schedule from it, not from a later re-read: the notice it came from can be edited away.
+- `BOT_WAIT_UNTIL=<epoch>`, with CodeRabbit's `6` (Copilot's hard limit sets none: it is a stop): when to retry (`sleep-until <epoch>`). Schedule from it, not from a later re-read: the notice it came from can be edited away.
 - `BOT_HEAD_LIMITED=full`, on a rate-limited HEAD: the round was refused; re-request with `rerequest <PR> full` (`tick` does).
 - `BOT_AWAIT_CHAT=1`, with a `3`: the bot's answers in its threads are due -- poll, never re-request (Fixes Confirmed in the Thread).
 

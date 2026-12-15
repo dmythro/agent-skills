@@ -17,7 +17,7 @@
 # Exit codes are the functions' own: 0 clean | 2 not clean | 3 pending | 4 failed | 5 not applicable
 #   | 6 rate-limited | 7 fixes confirmed in the thread; 64 a usage error.
 # status, tick and wait end with a NAME=value line for each of these that the last read set:
-#   BOT_WAIT_UNTIL=<epoch>  with every 6: when to retry (sleep-until <epoch>)
+#   BOT_WAIT_UNTIL=<epoch>  with CodeRabbit's 6: when to retry (sleep-until <epoch>); Copilot's 6 sets none -- stop
 #   BOT_HEAD_LIMITED=full   HEAD's check says the round was refused: re-request with "rerequest <PR> full"
 #   BOT_AWAIT_CHAT=1        with a 3: the bot's answers in its threads are due -- poll, never re-request
 # status, tick and wait take --bounces N: the consecutive bounces so far (default 0, or BOT_BOUNCES from the
@@ -151,7 +151,7 @@ bot_check() {
 #       draft, disabled base branch -- no review is coming until the config or PR state changes)
 #       | 6 rate-limited (CodeRabbit: HEAD's check (bot_check) says the round was refused, or the
 #       newest notice's own timestamp + its parsed window has not elapsed; Copilot: hard limit
-#       found in the review run's CI log -- never retry). Every 6 sets BOT_WAIT_UNTIL, and any
+#       found in the review run's CI log -- never retry). Every CodeRabbit 6 sets BOT_WAIT_UNTIL, and any
 #       rate-limited HEAD sets BOT_HEAD_LIMITED=full (bot_tick's recovery trigger).
 #       | 7 fixes confirmed in the thread (BOT_CHAT_CONFIRM: every thread of the newest review that
 #       opened bot threads resolved BY THE BOT, its chat answer the newest comment; HEAD not reviewed,
@@ -487,30 +487,34 @@ if [ -n "$_br_sourced" ]; then unset _br_sourced; return 0; fi
 _br_cmd="${2:-}"
 shift; [ $# -gt 0 ] && shift
 _br_fail() { echo "bot-review.sh: $1 (bot-review.sh --help)" >&2; exit 64; }
+# A whole number without a leading zero: bash arithmetic rejects 08 as octal.
+_br_num() { case "$1" in ''|*[!0-9]*|0?*) return 1 ;; esac; }
 # --bounces N may sit anywhere after the command; the rest keep their order.
 _br_n=$#
 while [ "$_br_n" -gt 0 ]; do
   _br_a=$1; shift; _br_n=$((_br_n - 1))
   if [ "$_br_a" = --bounces ]; then
-    case "${1:-}" in ''|*[!0-9]*) _br_fail "--bounces needs a whole number" ;; esac
+    # With nothing left unread, $1 is an argument already moved to the end.
+    [ "$_br_n" -gt 0 ] && _br_num "$1" || _br_fail "--bounces needs a whole number"
     BOT_BOUNCES=$1; shift; _br_n=$((_br_n - 1))
   else
     set -- "$@" "$_br_a"
   fi
 done
+_br_num "${BOT_BOUNCES:-0}" || _br_fail "--bounces needs a whole number"
 case "$_br_cmd" in
   status|tick|check|requested|fail-diag|wait|rerequest)
-    case "${1:-}" in ''|*[!0-9]*) _br_fail "$_br_cmd needs a PR number" ;; esac ;;
+    _br_num "${1:-}" || _br_fail "$_br_cmd needs a PR number" ;;
   sleep-until)
-    case "${1:-}" in ''|*[!0-9]*) _br_fail "sleep-until needs an epoch in seconds" ;; esac ;;
+    _br_num "${1:-}" || _br_fail "sleep-until needs an epoch in seconds" ;;
   bucket) ;;
   -h|--help|help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
   '') _br_fail "no command given" ;;
   *) _br_fail "unknown command: $_br_cmd" ;;
 esac
 case "$_br_cmd" in
-  wait) case "${2:-0}" in *[!0-9]*) _br_fail "wait takes MINUTES as a whole number" ;; esac ;;
-  bucket) case "${1:-0}" in *[!0-9]*) _br_fail "bucket takes LIMIT as a whole number" ;; esac ;;
+  wait) [ -z "${2:-}" ] || _br_num "$2" || _br_fail "wait takes MINUTES as a whole number" ;;
+  bucket) [ -z "${1:-}" ] || _br_num "$1" || _br_fail "bucket takes LIMIT as a whole number" ;;
   rerequest) case "${2:-}" in ''|full) ;; *) _br_fail "rerequest takes only \"full\" after the PR" ;; esac ;;
   fail-diag) type bot_fail_diag >/dev/null 2>&1 || _br_fail "fail-diag is Copilot-only" ;;
 esac
