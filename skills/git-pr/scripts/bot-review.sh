@@ -161,9 +161,9 @@ bot_check() {
 #       rate-limited HEAD sets BOT_HEAD_LIMITED=full (bot_tick's recovery trigger) and the bounce state
 #       (BOT_BOUNCES, BOT_BOUNCE_AT); a review completed or running on HEAD clears that state.
 #       | 7 fixes confirmed in the thread (BOT_CHAT_CONFIRM: every thread of the newest review that
-#       opened bot threads resolved BY THE BOT, its chat answer the newest comment; HEAD not reviewed,
-#       and no review is running. Commits newer than those answers are named, not re-reviewed --
-#       the local CLI lane covers them). A 3 with BOT_AWAIT_CHAT=1 means the only open threads
+#       opened bot threads resolved BY THE BOT, with a chat answer or without one; HEAD not reviewed,
+#       and no review is running. Commits newer than the thread's last comment are named, not
+#       re-reviewed -- the local CLI lane covers them). A 3 with BOT_AWAIT_CHAT=1 means the only open threads
 #       end in your own reply from the last 10 min, or any age while a review on HEAD runs or finished
 #       under 10 min ago -- the bot's answer is due; poll, never re-request.
 # Uses gh's {owner}/{repo} placeholders + inline $(...) so each command matches the allowlist
@@ -303,8 +303,10 @@ bot_status() {
   [ "${clean_head:-0}" -gt 0 ] && { BOT_BOUNCES=""; BOT_BOUNCE_AT=""; echo "No unresolved $BOT_THREAD_PREFIX threads -- clean (clean-review notice names HEAD; no review object expected)."; return 0; }
 
   # 7) Fixes confirmed in the thread (BOT_CHAT_CONFIRM set): HEAD was not reviewed, but every
-  #    thread of the newest review that OPENED bot threads was resolved BY THE BOT, after
-  #    answering in the thread -- it re-checked each fix, or accepted each reason. Beats a skipped
+  #    thread of the newest review that OPENED bot threads was resolved BY THE BOT: after a chat
+  #    answer that re-checked the fix or accepted the reason, or silently on the fix push
+  #    (observed 2026-12-15 with auto_incremental_review off: no answer, the push's own review
+  #    skipped). The thread's last comment, answer or reply, dates what was confirmed. Beats a skipped
   #    or rate-limited status (no re-request: that review is exactly what this saves); loses to a
   #    review of HEAD that completed or is running, which is read below as usual. The round is
   #    taken from the threads, not from the newest review: a later review whose findings are all
@@ -316,10 +318,10 @@ bot_status() {
   if [ -n "$BOT_CHAT_CONFIRM" ] && ! printf '%s' "$chk_desc" | grep -iqE "$BOT_CHECK_OK_RE|$BOT_CHECK_RUNNING_RE"; then
     round_id="$(printf '%s' "$threads" | jq -r --arg p "$BOT_THREAD_PREFIX" '[.nodes[] | select((.comments.nodes[0].author.login // "") | ascii_downcase | startswith($p)) | .comments.nodes[0] | select(.pullRequestReview.fullDatabaseId != null) | {at: .createdAt, id: .pullRequestReview.fullDatabaseId}] | max_by(.at) | .id // empty')"
     if [ -n "$round_id" ]; then
-      confirmed="$(printf '%s' "$threads" | jq -r --arg p "$BOT_THREAD_PREFIX" --arg rid "$round_id" --arg since "$(gh pr view "$pr" --json commits --jq '.commits[-1].committedDate')" '[.nodes[] | select((.comments.nodes[0].pullRequestReview.fullDatabaseId // "" | tostring) == $rid)] | if length > 0 and all(.[]; .isResolved and ((.resolvedBy.login // "") | ascii_downcase | startswith($p)) and ((.last.nodes[0].author.login // "") | ascii_downcase | startswith($p))) then (if all(.[]; .last.nodes[0].createdAt > $since) then "head" else "older" end) else "no" end')"
+      confirmed="$(printf '%s' "$threads" | jq -r --arg p "$BOT_THREAD_PREFIX" --arg rid "$round_id" --arg since "$(gh pr view "$pr" --json commits --jq '.commits[-1].committedDate')" '[.nodes[] | select((.comments.nodes[0].pullRequestReview.fullDatabaseId // "" | tostring) == $rid)] | if length > 0 and all(.[]; .isResolved and ((.resolvedBy.login // "") | ascii_downcase | startswith($p))) then (if all(.[]; .last.nodes[0].createdAt > $since) then "head" else "older" end) else "no" end')"
       case "$confirmed" in
-        head)  echo "$BOT_THREAD_PREFIX confirmed every fix of its last round in the threads and resolved them; HEAD itself was not re-reviewed${chk_desc:+ ($chk_desc)} -- no re-request"; return 7 ;;
-        older) echo "$BOT_THREAD_PREFIX confirmed and resolved every thread of its last round, but commits landed after its answers${chk_desc:+ ($chk_desc)} -- cover them with the local CLI lane; no re-request"; return 7 ;;
+        head)  echo "$BOT_THREAD_PREFIX resolved every thread of its last round itself, confirming the fixes; HEAD itself was not re-reviewed${chk_desc:+ ($chk_desc)} -- no re-request"; return 7 ;;
+        older) echo "$BOT_THREAD_PREFIX resolved every thread of its last round itself, but commits landed after the threads' last comments${chk_desc:+ ($chk_desc)} -- cover them with the local CLI lane; no re-request"; return 7 ;;
       esac
     fi
   fi
@@ -508,6 +510,14 @@ bot_bucket() {
 bot_sleep_until() { while [ "$(date +%s)" -lt "$1" ]; do sleep 60; done; echo "window open ($(date +%H:%M)) -- post a fresh trigger"; }
 
 if [ -n "$_br_sourced" ]; then unset _br_sourced; return 0; fi
+
+# gh >= 2.105 follows PR reads with a multi-line "gh event listen" hint on stderr whenever it
+# detects an agent, and no setting turns it off; every status read repeated it. Run, not sourced:
+# drop that block and keep gh's stdout, its exit code and every other stderr line.
+gh() {
+  { command gh "$@" 2>&1 1>&3 3>&- | awk '/^hint: .*(wait for this|instead of polling)/ { skip = 1; next } skip && /^(    gh event listen|  - )/ { next } { skip = 0; print }' >&2; } 3>&1
+  return "${PIPESTATUS[0]}"
+}
 
 _br_cmd="${2:-}"
 shift; [ $# -gt 0 ] && shift
