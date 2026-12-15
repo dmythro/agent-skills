@@ -20,6 +20,9 @@ reviews:
   related_prs: false
   estimate_code_review_effort: false
 
+  auto_review:
+    auto_incremental_review: false   # one review per PR; fixes are verified in its threads
+
   path_instructions:
     - path: "skills/**/*.md"
       instructions: >-
