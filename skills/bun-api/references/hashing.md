@@ -271,8 +271,8 @@ const same = await promisify(argon2)('argon2id', params)
 `Bun.password.verify()` automatically detects the algorithm from the hash string -- you don't need to specify it:
 
 ```typescript
-const bcryptHash = await Bun.password.hash('pw')
-const argonHash = await Bun.password.hash('pw', { algorithm: 'argon2id' })
+const bcryptHash = await Bun.password.hash('pw', { algorithm: 'bcrypt' })
+const argonHash = await Bun.password.hash('pw')
 
 await Bun.password.verify('pw', bcryptHash)  // true (detects bcrypt)
 await Bun.password.verify('pw', argonHash)   // true (detects argon2)

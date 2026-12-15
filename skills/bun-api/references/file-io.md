@@ -366,7 +366,7 @@ switch (command) {
     await generate(args.slice(1))
     break
   case 'process':
-    await process(args.slice(1))
+    await processFiles(args.slice(1))
     break
   default:
     console.log('Usage: script <generate|process> [args]')
@@ -382,7 +382,7 @@ const glob = new Bun.Glob('**/*.schema.json')
 for await (const path of glob.scan('./schemas')) {
   const schema = await Bun.file(`./schemas/${path}`).json()
   const code = generateTypeScript(schema)
-  const outPath = path.replace('.schema.json', '.ts')
+  const outPath = path.replace(/\.schema\.json$/, '.ts')
   await Bun.write(`./generated/${outPath}`, code)
 }
 ```

@@ -64,16 +64,19 @@ for (const [path, file] of files) {
 // Filter with globs (negative patterns supported)
 const tsFiles = await archive.files(["**/*.ts", "!**/*.test.ts"])
 
-// Extract straight to disk -- returns the number of entries written
+// Extract straight to disk -- returns the number of entries
 const count = await archive.extract("./output")
 await archive.extract("./output", { glob: ["src/**", "!node_modules/**"] })
 ```
 
-`extract()` creates the target directory, rejects absolute paths and unsafe symlink targets,
-and normalizes away `..` traversal. Windows always skips symlinks. `files()` loads contents
-into memory and returns regular files only -- prefer `extract()` for large archives. As of
-v1.4.4, `extract(dir, { glob })` and `files()` reject a truncated or corrupted archive, like
-`extract(dir)`; 1.4.3 resolved with the entries read so far (release notes).
+`extract()` creates the target directory and keeps every entry inside it: a leading `/` is
+dropped and `..` resolves without climbing out (`/a` and `../a` land as `output/a`), and a symlink
+whose target is absolute or climbs out is skipped, yet still counted. Windows always skips
+symlinks. `files()` loads contents into memory, returns regular files only, and keys them by the
+raw entry names, `/` and `..` included -- sanitize a name before writing it to disk yourself, and
+prefer `extract()` for large archives. As of v1.4.4, `extract(dir, { glob })` and `files()`
+reject a truncated or corrupted archive, like `extract(dir)`; 1.4.3 resolved with the entries
+read so far (release notes).
 
 ## Compression
 
