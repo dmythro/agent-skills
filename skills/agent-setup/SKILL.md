@@ -40,9 +40,9 @@ The source is `$AGENT_RULES`, else `~/.agents/AGENTS.md`; `--source FILE` picks 
 |---|---|---|---|
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `model:` in `~/.claude/agents/*.md`, or the Agent tool's `model` |
 | Codex | `~/.codex/AGENTS.md` (`$CODEX_HOME`) | `~/.agents/skills` | `model`, `model_reasoning_effort` in `~/.codex/agents/*.toml`; defaults under `[agents]` in `config.toml` |
-| opencode | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/skills`; also reads `~/.claude/skills`, `~/.agents/skills` | `model: provider/model` in the agent's frontmatter or its `opencode.json` entry |
+| opencode | `$XDG_CONFIG_HOME/opencode/AGENTS.md` (`~/.config/opencode`) | `~/.config/opencode/skills`; also reads `~/.claude/skills`, `~/.agents/skills` | `model: provider/model` in the agent's frontmatter or its `opencode.json` entry |
 | Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/skills`; `~/.agents/skills` wins | Experimental (`experimental.enableAgents`): `model:` in `~/.gemini/agents/*.md` |
-| Antigravity | `~/.gemini/GEMINI.md` (shared with Gemini CLI) | `~/.gemini/config/skills` (sources disagree: check) | Not documented |
+| Antigravity | `~/.gemini/GEMINI.md` (shared with Gemini CLI) | `~/.gemini/config/skills` (sources disagree: check) | `model: flash` (or `pro`, `inherit`) in `~/.gemini/config/agents/*.md` |
 | T3 Code | None: a GUI over the agents above, each with its own files | -- | The agent's own |
 
 Without a `model`, a sub-agent inherits its parent's. Delegate searches, lookups and mechanical edits with a brief that names the goal, the files and what done looks like; keep decisions and review on the strongest model.
@@ -55,6 +55,6 @@ Without a `model`, a sub-agent inherits its parent's. Delegate searches, lookups
 
 ## Budgets
 
-- **Codex** stops reading the instruction chain at `project_doc_max_bytes`, 32 KiB by default; the global file comes first and may count. `status`, run inside a repo, adds the source to that repo's `AGENTS.md` files from its root to the current directory. Over it: trim the repo's file, or raise `project_doc_max_bytes` in `~/.codex/config.toml`.
+- **Codex** stops reading a repo's `AGENTS.md` files (root down to the working directory) at `project_doc_max_bytes`, 32 KiB by default; the global file is loaded apart from that budget (`codex-rs/core/src/agents_md.rs`, 2026-12-15). `status`, run inside a repo, sums those files. Over it: trim the repo's file, or raise `project_doc_max_bytes` in `~/.codex/config.toml`.
 - **Antigravity** truncates each rules file past 24,000 bytes, and the global and always-on rules share 20,000 tokens.
 - **Claude Code and opencode** set no limit, but every byte is read every session.
