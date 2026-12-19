@@ -122,7 +122,7 @@ globalStore = true
 
 ```bash
 BUN_INSTALL_GLOBAL_STORE=1 bun install --linker isolated   # per invocation
-bun pm cache rm                                            # clears the store along with the package cache
+bun pm cache rm      # ask first: deletes links/, so every project on the store breaks until its next bun install
 ```
 
 Store entries are keyed by `(package, version, resolved dependency closure)`, so two projects
@@ -148,7 +148,8 @@ share of the tree local regardless.
    the hidden `node_modules/.bun/node_modules/` layer is no longer on their resolution path.
    Declare the dependency, or set `globalStore = false`.
 4. **The store grows** as new versions and peer-dependency combinations land. `bun pm cache rm`
-   clears it; the next install repopulates only what the project needs.
+   clears it, and breaks every project linked into it until each runs `bun install` again: ask
+   first, and never run it to refresh stale registry metadata (`bun update <pkg>` does that).
 
 > **Reference**: `node_modules/bun-types/docs/pm/global-store.mdx` and `pm/isolated-installs.mdx`
 

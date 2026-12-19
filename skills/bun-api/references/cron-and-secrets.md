@@ -37,7 +37,8 @@ the job keeps running. `bun --hot` stops and re-registers jobs on reload; fake t
 ### OS-Level Jobs
 
 Registers a crontab / launchd / Task Scheduler entry that runs a script exporting
-`scheduled()`, as Cloudflare Workers Cron Triggers do.
+`scheduled()`, as Cloudflare Workers Cron Triggers do. The entry outlives the process and the
+session: register one only when the user asks for it, and give them the title that removes it.
 
 ```typescript
 await Bun.cron('./worker.ts', '30 2 * * MON', 'weekly-report')   // path or file: URL
