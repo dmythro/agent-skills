@@ -142,9 +142,12 @@ again).
 
 ```typescript
 {
-  using conn = await sql.reserve()   // or conn.release() in finally
-  await conn`SET search_path TO tenant_a`
+  using conn = await sql.reserve()   // one connection for several queries; or conn.release() in finally
+  const [{ pid }] = await conn`SELECT pg_backend_pid() AS pid`
 }
+await sql.begin(async tx => {       // session settings: SET LOCAL in a transaction; a bare SET
+  await tx`SET LOCAL search_path TO tenant_a`   // stays on the connection the pool hands out next
+})
 await sql.close({ timeout: 5 })      // 0: close now; no option: wait for queries
 ```
 

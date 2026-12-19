@@ -35,9 +35,8 @@ new Bun.CryptoHasher('sha256').update('data').digest('hex')     // or 'base64', 
 
 const hasher = new Bun.CryptoHasher('sha256')                   // streaming a large file
 for await (const chunk of Bun.file('large.bin').stream()) hasher.update(chunk)
+const fork = hasher.copy()                                     // clone first: digest() resets the hasher
 hasher.digest('hex')
-
-const fork = hasher.copy()                                     // clone the state before digest()
 ```
 
 Algorithms: `sha1`, `sha224`, `sha256`, `sha384`, `sha512`, `sha512-224`, `sha512-256`,

@@ -14,10 +14,10 @@ const out = await $`git log -1 --format=%H`.text()            // throws ShellErr
 const files = await $`ls src`.lines()
 const pkg = await $`cat package.json`.json()
 const r = await $`may-fail`.nothrow().quiet()                  // r.exitCode, r.stdout, r.stderr (Buffers)
-await $`echo $MY_VAR`.env({ ...process.env, MY_VAR: 'hi' }).cwd('/tmp').timeout(5000)
-await $`cat`.stdin(Bun.file('input.txt'))                      // string, Buffer, Blob, Response
+await $`echo $MY_VAR`.env({ ...process.env, MY_VAR: 'hi' }).cwd('/tmp')   // no .timeout(), .stdin(), .pipe()
+await $`cat < ${Bun.file('input.txt')}`                        // stdin by redirection: BunFile, Buffer, Response
 await $`cat file.txt | grep pattern | sort > out.txt 2>&1`
-await $`echo hello`.pipe($`grep hello`)
+await $`echo hello | grep hello`                               // pipe inside the template
 ```
 
 `$.cwd(dir)`, `$.env(vars)`, `$.throws(false)`, and `$.quiet(true)` set defaults for later

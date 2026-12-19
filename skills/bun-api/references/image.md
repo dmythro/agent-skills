@@ -8,7 +8,7 @@ Decode, transform, and re-encode images with no native dependency. Replaces `sha
 
 ```typescript
 const thumb = await Bun.file('upload.jpg').image()      // or new Bun.Image(bytes | path), blob.image()
-  .resize(400, 400, { fit: 'cover', withoutEnlargement: true })
+  .resize(400, 400, { fit: 'inside', withoutEnlargement: true })   // fit: 'fill' | 'inside' only
   .webp({ quality: 82 })
   .bytes()
 await Bun.write('thumb.webp', thumb)

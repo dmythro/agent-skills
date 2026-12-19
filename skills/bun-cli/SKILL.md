@@ -70,7 +70,7 @@ migration files. Run `bun --version` first.
 | Inspect | `bun info pkg`, `bun outdated`, `bun audit`, `bun why pkg`, `bun pm ls` | `npm info`, `npm outdated`, `npm audit`, `npm ls` |
 | Pack, publish, link | `bun pm pack`, `bun publish`, `bun link` | `npm pack`, `npm publish`, `npm link` |
 
-**Read-only, safe to run unasked:** `bun --version`, `bun info`, `bun why`, `bun outdated`, `bun audit` (not `audit fix`), `bun pm ls`, `bun pm untrusted`, `bun pm licenses`, `bun pm diff`, `bun dedupe --check`, `bun prune --check` / `--dry-run`, `bun install --frozen-lockfile --dry-run`, `bun --check` (never runs a script; writes a `.tsbuildinfo` only when `tsconfig.json` sets `incremental`), `bun fmt --no-script --check`, `bun lint --no-script` without fix flags, `bun lint --doctor`. `bun check`, `bun fmt --check` and `bun lint` run a project script when one exists. Permission patterns: `references/allowlist.md`.
+**Read-only, safe to run unasked:** `bun --version`, `bun info`, `bun why`, `bun outdated`, `bun audit` (not `audit fix`), `bun pm ls`, `bun pm untrusted`, `bun pm licenses`, `bun pm diff`, `bun dedupe --check`, `bun prune --check` / `--dry-run`, `bun install --frozen-lockfile --dry-run`, `bun --check` (never runs a script; writes a `.tsbuildinfo` only when `tsconfig.json` sets `incremental`), `bun fmt --no-script --check`. `bun check`, `bun fmt --check` and `bun lint` run a project script when one exists, and `bun lint` runs ESLint plugins it does not support natively as JavaScript. Permission patterns: `references/allowlist.md`.
 
 ## References
 

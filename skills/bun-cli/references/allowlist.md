@@ -24,13 +24,13 @@ script takes over `bun check`, and `-w` / `--write` overrides `--check` wherever
 prefix pattern such as `Bash(bun fmt --check:*)` would also allow `bun fmt --check --write`. Allow
 only the exact `Bash(bun fmt --no-script --check)`.
 
-**`bun lint` (v1.5+) is read-only only without fix flags and with `--no-script`.** A `lint` script
-takes over `bun lint`, and a prefix pattern would also allow `--fix`, `--fix-dangerously`, or
-`-o file`. Allow only exact forms: `Bash(bun lint --no-script)`, `Bash(bun lint --doctor)`.
+**`bun lint` (v1.5+) runs project code.** A `lint` script takes over `bun lint`, ESLint plugins Bun
+does not run natively execute as JavaScript, and a prefix pattern would also allow `--fix`,
+`--fix-dangerously`, or `-o file`. It sits with the script patterns, in exact forms only.
 `bun compile` writes an executable: not included.
 
 **`bun install --dry-run` runs lifecycle scripts on Bun 1.4.3 and older**; on 1.4.4+ it writes
-and runs nothing.
+and runs nothing. Leave both `bun install --dry-run` patterns out where an older Bun may run.
 
 ## Read-Only / Inspection
 
@@ -61,18 +61,18 @@ and runs nothing.
 "Bash(bun prune --check:*)",
 "Bash(bun install --dry-run:*)",
 "Bash(bun install --frozen-lockfile --dry-run)",
-"Bash(bun fmt --no-script --check)",
-"Bash(bun lint --no-script)",
-"Bash(bun lint --doctor)"
+"Bash(bun fmt --no-script --check)"
 ```
 
 ## Script Execution (Project-Specific)
 
-These run project-defined scripts -- safe if your scripts are read-only:
+These run project code -- scripts, tests, lint plugins -- safe if that code is read-only:
 
 ```json
 "Bash(bun run:*)",
 "Bash(bun test:*)",
+"Bash(bun lint --no-script)",
+"Bash(bun lint --doctor)",
 "Bash(bun check:*)"
 ```
 

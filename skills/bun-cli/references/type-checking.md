@@ -194,7 +194,7 @@ A removed option stops the check before any file is checked, exactly as `tsc` 7 
 - run: bun check --no-script   # or: bun test --check, to gate the tests on types in one step
 ```
 
-A pre-commit hook checks the staged files only: `bun check --no-follow-imports <files>` (v1.5+)
+A pre-commit hook checks the staged files only: `bun check --no-script --no-follow-imports <files>` (v1.5+)
 reports their errors with the whole project loaded. A change can still break a file that
 imports it, so keep the whole-project run in CI.
 

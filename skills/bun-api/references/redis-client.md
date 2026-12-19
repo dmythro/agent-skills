@@ -42,7 +42,7 @@ Every Redis command is a method (`get`, `set`, `del`, `exists`, `incr`, `incrby`
 ```typescript
 await redis.set('session:1', JSON.stringify(data), 'EX', 3600)   // options as trailing arguments
 await redis.hset('user:1', 'name', 'Alice', 'email', 'a@example.com')
-const results = await redis.pipeline().set('a', '1').get('a').exec()
+const [, a] = await Promise.all([redis.set('a', '1'), redis.get('a')])   // no pipeline(): concurrent commands are pipelined
 
 const png = await redis.hget('images', 'logo', { buffer: true })   // Buffer, not string (v1.5+)
 ```

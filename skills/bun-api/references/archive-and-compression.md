@@ -50,7 +50,8 @@ const secret = new Bun.Archive(Bun.file('secret.zip'), { password: 'pw' })
 - Symlink entries whose target is absolute or climbs out are skipped and not counted (v1.5+).
   A symlink already in the destination that is absolute or leads outside makes `extract()`
   reject with `EXDEV`; 1.4 wrote through it. A relative symlink inside the destination is
-  followed. Windows always skips symlinks.
+  followed. Windows skips every symlink entry and does not check junctions or symlinks already
+  in the destination: extract only into a directory you created.
 - `files()` returns regular files only, keyed by the raw entry names, `/` and `..` included --
   sanitize a name before writing it yourself, and prefer `extract()` for large archives.
 - `files()` and `extract()` reject a truncated or corrupted archive.
