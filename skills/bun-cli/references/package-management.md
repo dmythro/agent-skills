@@ -126,7 +126,7 @@ v1.5+).
 ```bash
 bun publish --dry-run
 bun publish --tag next                 # required for a prerelease such as 2.0.0-beta.1
-bun publish --access public --otp 123456
+bun publish --access public            # with 2FA, Bun opens npm's web login (--auth-type web) for the user
 bun publish --recursive --dry-run      # every workspace package, dependencies first
 bun publish --filter '@acme/*'
 cd dist && bun publish                 # after bun build --library (bundling.md)
@@ -134,6 +134,8 @@ cd dist && bun publish                 # after bun build --library (bundling.md)
 
 - No `--token` flag (exit 1): the token comes from `NPM_CONFIG_TOKEN` or an `.npmrc`
   `_authToken` line.
+- **Never ask for a one-time password or pass `--otp` yourself.** A 2FA publish is the user's
+  step: they run `bun publish` (Claude Code: `! bun publish`) and finish the web login.
 - `--recursive` packs everything before publishing anything, skips private packages and versions
   already on the registry, so a re-run after a partial failure is safe.
 - `publishConfig.registry` / `publishConfig["@scope:registry"]` choose the registry; `workspace:`
