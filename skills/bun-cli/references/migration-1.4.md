@@ -53,7 +53,8 @@ upgrade can force.
   no longer installs a package named `x`, and `add`/`remove --filter '*'` excludes the root.
 - **A plain `bun add x` writes `catalog:`** when the workspace's default catalog already lists
   `x`. `bun audit fix` may rewrite exact pins. `--frozen-lockfile --lockfile-only` writes
-  nothing, and override or catalog changes fail a frozen install.
+  nothing when `package.json` changed (exit 1; converting `bun.lockb` with `--save-text-lockfile`
+  still writes `bun.lock`), and override or catalog changes fail a frozen install.
 - **One-time lockfile churn** on the first install after upgrading for projects with `catalog:`
   peers, dead `pkg@range` override rows, or nested optional-peer placements that differ from a
   fresh resolve.

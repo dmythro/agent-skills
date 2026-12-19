@@ -37,9 +37,10 @@ Bun.deepEquals({ f: () => 1 }, { f: () => 1 })          // false: two functions 
 
 ## Bun.color()
 
-```typescript
-Bun.color(input, 'css' | 'ansi' | 'ansi-16' | 'ansi-256' | 'ansi-16m' | 'number' | 'rgb' | 'rgba' | '{rgba}' | '[rgba]' | 'hex' | 'HEX')
+`Bun.color(input, format)`, where `format` is one of `css`, `ansi`, `ansi-16`, `ansi-256`,
+`ansi-16m`, `number`, `rgb`, `rgba`, `hsl`, `lab`, `hex`, `HEX`, `{rgb}`, `{rgba}`, `[rgb]`, `[rgba]`.
 
+```typescript
 Bun.color('hsl(0, 100%, 50%)', 'hex')     // '#ff0000'
 Bun.color('#ff0000', '[rgba]')            // [255, 0, 0, 255]
 Bun.color('invalid', 'css')               // null
@@ -53,7 +54,7 @@ Text and array diffs with the npm `diff` package's result shape; replaces `diff`
 ```typescript
 import { diff } from 'bun'
 
-diff.lines(oldText, newText, { ignoreWhitespace? })
+diff.lines(oldText, newText, { ignoreWhitespace: true })   // options optional
 // [{ value: 'a\n', added: false, removed: false, count: 1 }, { value: 'b\n', removed: true, ... }, ...]
 diff.words(a, b); diff.chars(a, b); diff.arrays([1, 2, 3], [1, 3, 4])
 diff.hunks(oldText, newText, { context: 1 })   // [{ oldStart, oldLines, newStart, newLines, lines: [' c', '-d', '+X'] }]
@@ -70,7 +71,8 @@ diff.applyPatch(oldText, patch)
 - `applyPatch` tolerates moved lines, mixed line endings, and Markdown-fenced patches; when a
   hunk does not apply it throws `ERR_PATCH_DOES_NOT_APPLY` with the reason
   (`Hunk 1 does not apply: expected "a" at line 1, found "zzz"`).
-- Non-string input throws `ERR_INVALID_ARG_TYPE`.
+- A non-string to the text functions, or a non-array (typed arrays too) to `arrays()`, throws
+  `ERR_INVALID_ARG_TYPE`.
 
 ## Promise.allKeyed() (v1.5+)
 

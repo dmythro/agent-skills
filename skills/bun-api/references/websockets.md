@@ -31,7 +31,8 @@ const server = Bun.serve({
     },
     close(ws, code, reason) {},
     drain(ws) {},                            // backpressure relieved
-    error(error, ws) { ws.close(1011) },     // a handler above threw on this socket
+    error(error, ws) { ws.close(1011) },     // a handler above threw synchronously; an async handler's
+                                             // rejection never reaches it: try/catch inside async handlers
     // ping(ws, data), pong(ws, data): every handler is optional
 
     maxPayloadLength: 16 * 1024 * 1024,      // default 16 MB
@@ -51,16 +52,18 @@ request has `Upgrade: websocket` and a valid `Sec-WebSocket-Key`.
 
 | Method | Returns / effect |
 |---|---|
-| `send(data, compress?)`, `publish(topic, data, compress?)` | Bytes sent; `0` dropped (closed socket, over `backpressureLimit`, empty payload); `-1` backpressure, then `drain` |
+| `send(data, compress?)`, `publish(topic, data, compress?)` | Bytes sent; `0` dropped (closed socket, over `backpressureLimit`) -- but also `0` for an empty payload, which is sent, and a `publish()` that reached no subscriber; `-1` backpressure, then `drain` |
 | `close(code?, reason?)` | Closing handshake; without a code, `1000` on both ends |
-| `terminate()` | Close without the handshake |
+| `terminate()` | Close at once, with no Close frame: both ends see `1006` |
 | `subscribe(t)` / `unsubscribe(t)` / `isSubscribed(t)` | `subscribe` is `false` on a closed socket |
 | `cork(fn)` | Batch several sends into one write |
 | `pause()` / `resume()` / `isPaused` | Stop reading from a fast client: it sees TCP backpressure; the idle timeout is suspended; messages already read still arrive |
 | `readyState`, `remoteAddress`, `data` | 0-3, peer address, upgrade data |
 
-`server.publish()` reaches every subscriber. A Close frame and messages `send()` accepted are
-not dropped by `close()` over the backpressure limit, `terminate()`, or `server.stop(true)`.
+`server.publish()` reaches every subscriber. `close()` over the backpressure limit sends every
+message `send()` accepted, then the Close frame. `terminate()` and `server.stop(true)` deliver a
+message `send()` returned a byte count for, but cut off one still queued (`-1`); the peer then
+sees `1006`, not `stop(true)`'s `1001`.
 
 ```typescript
 message(ws, message) {
@@ -78,7 +81,7 @@ message(ws, message) {
 | Client `WebSocket#close()` without a code | `1005` (the server's `close(ws, code)` included) |
 | Server `ws.close()` without a code | `1000` |
 | `server.stop(true)` | `1001 Server closed` |
-| Protocol error, invalid UTF-8, message over `maxPayloadLength` | `1002` / `1007` / `1009` with a reason |
+| Protocol error, invalid UTF-8, message over `maxPayloadLength` | Peer: `1002` / `1007` / `1009` with a reason; the server's `close(ws, code)`: `1006`, same reason |
 
 ### Compression
 

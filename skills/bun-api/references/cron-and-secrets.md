@@ -17,7 +17,8 @@ The `cron` export from `bun` is `Bun.cron`.
 | Returns | `CronJob` (sync) | `Promise<void>` |
 
 **Schedules read the process's local time zone.** Pass `{ tz: 'UTC' }` (or any IANA zone) as the
-last argument for a fixed zone -- code written for Bun 1.3 assumed UTC.
+last argument of an in-process job or `cron.parse()` for a fixed zone; the OS-level form takes no
+`tz` -- code written for Bun 1.3 assumed UTC.
 
 ### In-Process
 

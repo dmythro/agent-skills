@@ -15,13 +15,14 @@ await Bun.write('out.tar.gz', new Bun.Archive(files, { compress: 'gzip', level: 
 await Bun.write('out.zip', new Bun.Archive(files, { format: 'zip' }))   // v1.5+
 await Bun.Archive.write('out.zip', files)                       // a .zip path writes zip (v1.5+)
 await Bun.Archive.write('out.tar.gz', files, { compress: 'gzip' }) // any other path writes tar; the extension never gzips
+await Bun.Archive.write('out.jar', files, { format: 'zip' })     // an explicit format overrides the extension
 ```
 
 | Option | Values |
 |---|---|
 | `format` (v1.5+) | `'tar'` (default), `'zip'` |
 | `compress` | tar: `'gzip'` (default none); zip: `'deflate'` (default), `'store'`, `'zstd'` |
-| `level` | 1-12, default 6 |
+| `level` | gzip and zip `'deflate'`: 1-12, default 6; zip `'zstd'`: 1-22, default 3 |
 | `password` (v1.5+) | Reading a zip only; on create it throws. Errors: `ERR_ZIP_MISSING_PASSWORD`, `ERR_ZIP_INVALID_PASSWORD` |
 | `encoding` (v1.5+) | Reading a zip only: WHATWG label for non-UTF-8 entry names (`'cp437'`) |
 

@@ -21,7 +21,7 @@ bun lint --no-script --type-aware --type-check   # + type errors, one run
 bun lint --no-script -f json -o lint.json   # report to a file
 bun lint --doctor                           # which rules run natively, which packages to remove
 bun lint --explain no-floating-promises     # rule documentation
-bun lint --init                             # add a [lint] section to bunfig.toml
+bun lint --no-script --init                 # add a [lint] section to bunfig.toml
 ```
 
 **A `lint` script shadows the command**, as with `check` and `fmt`: `bun lint` runs the

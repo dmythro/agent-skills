@@ -11,7 +11,7 @@ Cross-platform shell with automatic escaping. Replaces `child_process.exec`, `ex
 import { $ } from 'bun'
 
 const out = await $`git log -1 --format=%H`.text()            // throws ShellError on non-zero exit
-const files = await $`ls src`.lines()
+for await (const line of $`ls src`.lines()) {}                // AsyncIterable, not an array; a final '\n' yields a last ''
 const pkg = await $`cat package.json`.json()
 const r = await $`may-fail`.nothrow().quiet()                  // r.exitCode, r.stdout, r.stderr (Buffers)
 await $`echo $MY_VAR`.env({ ...process.env, MY_VAR: 'hi' }).cwd('/tmp')   // no .timeout(), .stdin(), .pipe()
@@ -65,15 +65,19 @@ const proc = Bun.spawn(['bun', 'build.ts'], {
   stdin: 'pipe',              // 'inherit' | 'ignore' | Bun.file() | Blob | Response | ReadableStream | bytes | fd
   stdout: 'pipe',             // 'inherit' | 'ignore' | Bun.file() | fd
   stderr: 'inherit',
+  timeout: 60_000,            // then sends killSignal (default SIGTERM); a grandchild holding stdout still blocks the read
   onExit(proc, exitCode, signalCode, error) {},
 })
 proc.stdin.write('input'); proc.stdin.end()
 const text = await new Response(proc.stdout).text()
-const code = await proc.exited                // exit code
-proc.kill('SIGKILL')                          // default SIGTERM
+const code = await proc.exited                // exit code; 143 after SIGTERM
 ```
 
-`proc.exitCode` / `proc.signalCode` after exit (a nameless signal is its number); `ref()` /
+To stop it from elsewhere, call `proc.kill(signal?)` (default `SIGTERM`) from a timer or handler
+that runs while the reads are pending -- a `kill()` after `await proc.exited` does nothing.
+
+`proc.exitCode` / `proc.signalCode` after exit (a nameless signal is its number; `proc.killed` is
+`true` after any exit, so test `signalCode !== null`); `ref()` /
 `unref()` control whether the child keeps Bun alive.
 
 - **Arguments are validated:** a NUL byte in `argv0` or `cwd` throws `ERR_INVALID_ARG_VALUE`,

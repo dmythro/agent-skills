@@ -39,7 +39,7 @@ migration files. Run `bun --version` first.
 1. **In a Bun project, use `bun` for everything** -- never `node`, `npm`, `npx`, `yarn`, or `pnpm`, which do not understand Bun's workspace protocol, lockfile, or `trustedDependencies`. A project uses Bun when it has `bun.lock` / `bun.lockb`, `bunfig.toml` (`[run] bun = true` forces the Bun runtime for every script), `"packageManager": "bun@..."`, or a `"bun"` field in `package.json`.
 2. **`bun <command> --help` beats any table here.** Bun's own docs, version-matched, are under `node_modules/bun-types/docs/`: open them by explicit path, since under the global virtual store `find` and `rg` over `node_modules` return nothing (`references/project-setup.md`).
 3. **Never edit under `node_modules/`.** Under the global virtual store every project on the machine shares that file; use `bun patch` (`references/workspaces-and-layout.md`).
-4. **Running never type checks.** Use `bun check` or `--check`, and depend on `bun-types@$(bun --version)` with `"types": ["bun-types"]`, not `@types/bun`, which lags each release (`references/type-checking.md`, Setup).
+4. **Running never type checks.** Use `bun --check` (or `bun check` where no `check` script shadows it, rule 5), and depend on `bun-types@$(bun --version)` with `"types": ["bun-types"]`, not `@types/bun`, which lags each release (`references/type-checking.md`, Setup).
 5. **A `check`, `fmt`, `lint` or `compile` script shadows the built-in** and receives its flags, from the shell and from other scripts alike. In scripts, hooks, and CI write `bun --check` or `bun check --no-script`, `bun fmt --no-script`, `bun lint --no-script` (`references/type-checking.md`, A Script Named Like the Command Shadows It).
 6. **`bun test -t <regex>` filters test names; positional arguments and `--filter` filter file paths.** A test name passed as a path matches no file and exits 1 -- unless `--pass-with-no-tests` turns that into a green run that tested nothing (`references/testing.md`).
 7. **`await` every async assertion (v1.5+).** `.resolves`, `.rejects` and `toThrow()` on an async function return a promise; unawaited, the next line runs first (`references/test-api.md`).
@@ -62,7 +62,7 @@ migration files. Run `bun --version` first.
 | Run a package binary | `bunx tool`, `bunx tool@version` | `npx tool` |
 | Run scripts in parallel or in order | `bun run --parallel build lint`, `bun run --sequential clean build` | `concurrently`, `npm-run-all` |
 | Test | `bun test`, `bun test -t "name"` | `npx vitest`, `npx jest`, `node --test` |
-| Type check | `bun check` | `tsc --noEmit` |
+| Type check | `bun --check` | `tsc --noEmit` |
 | Lint | `bun lint --no-script`, `bun lint --no-script --fix` (v1.5+) | `eslint .`, `oxlint` |
 | Format | `bun fmt --no-script`, `bun fmt --no-script --check` | `prettier --write .`, `prettier --check .` |
 | Bundle; a library with types | `bun build ./src/index.ts --outdir ./dist`; add `--dts` or `--library` (v1.5+) | `esbuild`, `tsup`, `tsc --declaration` |
@@ -70,13 +70,13 @@ migration files. Run `bun --version` first.
 | Inspect | `bun info pkg`, `bun outdated`, `bun audit`, `bun why pkg`, `bun pm ls` | `npm info`, `npm outdated`, `npm audit`, `npm ls` |
 | Pack, publish, link | `bun pm pack`, `bun publish`, `bun link` | `npm pack`, `npm publish`, `npm link` |
 
-**Read-only, safe to run unasked:** `bun --version`, `bun info`, `bun why`, `bun outdated`, `bun audit` (not `audit fix`), `bun pm ls`, `bun pm untrusted`, `bun pm licenses`, `bun pm diff`, `bun dedupe --check`, `bun prune --check` / `--dry-run`, `bun install --frozen-lockfile --dry-run`, `bun --check` (never runs a script; writes a `.tsbuildinfo` only when `tsconfig.json` sets `incremental`), `bun fmt --no-script --check`. `bun check`, `bun fmt --check` and `bun lint` run a project script when one exists, and `bun lint` runs ESLint plugins it does not support natively as JavaScript. Permission patterns: `references/allowlist.md`.
+**Read-only, safe to run unasked:** `bun --version`, `bun info`, `bun why`, `bun outdated`, `bun audit` (not `audit fix`), `bun pm ls`, `bun pm untrusted`, `bun pm licenses`, `bun pm diff`, `bun dedupe --check`, `bun prune --check` / `--dry-run`, `bun install --frozen-lockfile --dry-run`, `bun --check` with no file (never runs a script; writes a `.tsbuildinfo` when `tsconfig.json` sets `incremental` or `composite`; `bun --check <file>` runs the file), `bun fmt --no-script --check`. `bun check`, `bun fmt --check` and `bun lint` run a project script when one exists, and `bun lint` runs ESLint plugins it does not support natively as JavaScript. Permission patterns: `references/allowlist.md`.
 
 ## References
 
 | When | Read |
 |---|---|
-| Upgrading from 1.4.x: what 1.5 added, changed, and fixed | `references/migration-1.5.md` |
+| Upgrading from 1.4.x: what 1.5 added, changed, and fixed; where it differs from its docs (Known Issues) | `references/migration-1.5.md` |
 | Upgrading from 1.3.x or within 1.4.x; the 1.4.x Version Guide | `references/migration-1.4.md` (1.3 to 1.4.0, 1.4.1, 1.4.2), then `references/migration-1.4.3.md`, `references/migration-1.4.4.md` |
 | `bun install` flags, other managers' flags, retries, peers; `bun.lock` versions and migration; offline installs, Docker layers, CI caches; lifecycle scripts | `references/install-and-lockfile.md` |
 | `bun add`, `remove`, `update`, `outdated`, `audit`, `dedupe`, `prune`, `why`, `info`, `link`, `patch`, `publish`, and `bun pm` | `references/package-management.md` |

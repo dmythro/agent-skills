@@ -32,7 +32,7 @@ Version Guide lists the per-release files) first.
    (`http-server.md`, Development or Production Mode).
 2. **An unsettled top-level await exits 13.** 1.5: when the event loop empties while a module's
    top-level `await` is pending, Bun prints `Warning: Detected unsettled top-level await` and
-   exits `13`, as Node does; 1.4 exited `0` (release notes). A `process.on('SIGINT')` listener
+   exits `13`, as Node does; 1.4 waited forever (release notes). A `process.on('SIGINT')` listener
    does not keep the process alive; a server, socket, or timer does. Replace a keep-alive
    `await new Promise(() => {})` with `setInterval(() => {}, 60_000)`.
 3. **`tls: { ca: [] }` trusts nothing.** 1.5: every certificate fails; 1.4 treated `[]` as unset
@@ -85,8 +85,10 @@ symlinks.
 - `tls.setDefaultCACertificates()` sets the roots for `fetch()`, `WebSocket`, `Bun.connect()`,
   and `Bun.SQL`; 1.4 applied it to `node:tls` only. `--use-openssl-ca` drops the bundled roots
   (1.4 ignored it).
-- Bundled roots follow NSS: Entrust, ePKI, Atos TrustedRoot 2011, SecureSign Root CA12, and three
-  emSign roots are removed (release notes; `networking.md`, Certificate Roots).
+- Not new in 1.5: 1.4.x already removed seven bundled roots -- Entrust, ePKI, Atos TrustedRoot
+  2011, SecureSign Root CA12, three emSign (release notes, "From 1.4.x"; `networking.md`,
+  Certificate Roots). New in 1.5: emSign Root CA - G1 rejects certificates issued after
+  2026-11-16 or expiring after 2027-06-04.
 - Connections try a host's addresses 250 ms apart (Happy Eyeballs); 1.4 opened up to four at
   once. `BUN_CONFIG_CONNECT_ATTEMPT_DELAY_MS=0` restores that (release notes).
 - Connect errors carry the real code (`ENETUNREACH`); 1.4 reported `ECONNREFUSED` for most --
@@ -101,7 +103,7 @@ symlinks.
 | `archive.extract()` | keeps mode and mtime; rejects `EXDEV` on a destination symlink leading outside | current time; wrote through the symlink |
 | `Bun.gunzipSync(concatenated)` | every member | first member only |
 | `Bun.write(fd, '')` | leaves the file as is: use `fs.ftruncateSync(fd)` | truncated |
-| `Bun.file(missing).stream()` | rejects | threw synchronously |
+| `Bun.file(missing).stream().text()`, `.bytes()` | `stream()` returns; the read rejects `ENOENT` | threw synchronously |
 | `CryptoHasher#update(s, 'utf-16le')` | UTF-16LE | UTF-8: stored digests change |
 | `Bun.password.hash(123)`, `verify(1, h)` | throws `ERR_INVALID_ARG_TYPE` | accepted |
 | `Bun.deepEquals` of two different functions | `false` | `true` |
@@ -126,7 +128,9 @@ on 1.4 (release notes).
 
 ## Runtime
 
-- Node target v26.12.1; `NODE_MODULE_VERSION` stays `147`, so 1.4 native addon builds load.
+- Node target v26.12.1; `NODE_MODULE_VERSION` stays `147`, so 1.4 native addon builds load on
+  macOS and Linux. On Windows Bun no longer uses libuv: an addon calling a libuv function outside
+  the supported subset ends the process (`zeromq` 6, `deasync`, `koffi`'s poll API; release notes).
 - `process.versions` drops `libarchive`, `libdeflate`, `lshpack`, `picohttpparser`.
 - `console.log` and `Bun.inspect` skip non-enumerable properties.
 - `this` at the top of an ES module is `undefined`; a file with no `import` / `export` is CommonJS,
@@ -135,8 +139,6 @@ on 1.4 (release notes).
   instance.
 - `TextDecoder#decode()` throws `ERR_STRING_TOO_LONG` past the maximum string length (release
   notes). Many error messages are reworded: match on `.code`.
-- `fs.rmdir(path, { recursive: true })` still removes the tree on 1.5.0, but Node 26 throws
-  `ERR_INVALID_ARG_VALUE`: use `fs.rm(path, { recursive: true })`.
 - Other `node:*` changes -- `http`, `net`, `dns`, `crypto`, `perf_hooks`, `zlib`, `tty`,
   `diagnostics_channel` -- and Windows fixes: the release notes, https://bun.com/blog/bun-v1.5.
 
@@ -145,3 +147,29 @@ on 1.4 (release notes).
 `bun-types` 1.5 fails code that type checked on 1.4: `spawnSync().exitCode` is `number | null`
 (`null` after a signal), and Redis `WITHSCORES` replies with `REV` or `LIMIT` are typed as pairs.
 Pin `bun-types` to the runtime (SKILL.md, rule 4).
+
+## Known Issues in 1.5.0
+
+Where 1.5.0 differs from its own docs, types or release notes, each reproduced on 1.5.0
+(macOS arm64, 2026-12-19). On a new patch release, re-run each repro before re-pinning: drop a
+fixed one here and in its topic file, and name the fix in the Version Guide row.
+
+1. **WebSocket `terminate()` and `server.stop(true)` drop a message queued under backpressure.**
+   Docs: `send()` returning `-1` means enqueued, and `stop(true)` closes with `1001`; the 1.4.4
+   notes say data accepted in the same tick is no longer dropped. 1.5.0: the peer gets nothing
+   and sees `1006`, while the server's `close` handler gets `1001` after `stop(true)`. Repro: in
+   `open(ws)`, `ws.send('x'.repeat(8 << 20))` (returns `-1`), then `ws.terminate()`. Instead:
+   `ws.close()`, or wait for `drain` first (`websockets.md`). Issue: none found.
+2. **`proc.killed` is `true` after any exit.** Docs: "was the process killed?"; types: "whether
+   the process has exited". Repro: `const p = Bun.spawn(['true']); await p.exited; p.killed`
+   gives `true`. Instead: `p.signalCode !== null` (`shell-and-process.md`). Issue: none found.
+3. **Shell `.lines()` yields a last `''`** for output ending in `\n`; the docs example shows one
+   line. Repro: `` for await (const l of $`echo hi`.lines()) console.log(JSON.stringify(l)) ``
+   prints `"hi"`, `""`. Instead: skip an empty last line. Issue: none found.
+4. **`fs.rmdir(path, { recursive: true })` removes the tree** (sync, callback and promise
+   forms). The 1.4.0 notes say it throws `ERR_INVALID_ARG_VALUE`, as Node 26 does. Instead:
+   `fs.rm(path, { recursive: true, force: true })` (`file-io.md`). Issue: none found.
+5. **`Bun.hash.cityHash32` and `adler32` ignore a seed.** The docs call them with `1234`; the types
+   declare no seed. The 64-bit hashes take a `number` seed though typed `bigint`. Repro:
+   `Bun.hash.cityHash32('data') === Bun.hash.cityHash32('data', 1234)` is `true`
+   (`hashing.md`). Issue: none found.

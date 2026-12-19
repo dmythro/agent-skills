@@ -92,5 +92,6 @@ code in the interpreter; call `Bun.unsafe.setJITPolicy(1)` once the app is inter
 
 ## Browser Target
 
-`bun build --compile --target=browser ./app.tsx --outfile ./dist/app.html` writes one HTML file
-with JS, CSS and file-loader assets inlined.
+`bun build --compile --target=browser ./index.html --outfile ./dist/app.html` writes one HTML file
+with JS, CSS and file-loader assets inlined. The entry must be HTML: with `./app.tsx` Bun 1.5.0
+silently builds a native executable instead.

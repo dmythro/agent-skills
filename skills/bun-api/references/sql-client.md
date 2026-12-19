@@ -64,7 +64,8 @@ await sql`INSERT INTO people ${sql({ moods: sql.array(['ok'], 'mood') })}`     /
 | `Date` | Instant for `timestamp(tz)`; ISO 8601 for `date`, `time`, `text` | `DATETIME` in UTC | Throws: pass `toISOString()` or `getTime()` |
 | Plain object | JSON | JSON | Throws: pass `sql.json(v)` |
 | `Array` | Array literal for array types; JSON for `json` / `jsonb` | JSON | Throws: pass `sql.json(v)` |
-| `Buffer`, `ArrayBuffer`, typed array | `bytea` (wrap `Float32Array` etc. in `sql.array()` for array columns) | Binary | `BLOB` |
+| `Int32Array` | Its numbers, like an `Array`; its bytes for `bytea` | Binary | `BLOB` |
+| `Buffer`, `ArrayBuffer`, other typed arrays | `bytea` (wrap `Float32Array` etc. in `sql.array()` for array columns) | Binary | `BLOB` |
 | `string` | As is; a JSON string for `json` / `jsonb` | As is | `TEXT` |
 | `undefined` | `NULL`; a column `undefined` in every row of a helper is omitted, so its default applies -- `transform: { undefined: null }` keeps it | same | same |
 
@@ -82,8 +83,11 @@ await sql`INSERT INTO people ${sql({ moods: sql.array(['ok'], 'mood') })}`     /
 
 - MySQL / MariaDB `DATETIME` / `TIMESTAMP` decode as UTC; MariaDB `JSON` comes back parsed.
 - PostgreSQL `infinity` dates are the numbers `Infinity` / `-Infinity`, not `Date`s; array types
-  (`uuid[]`, ranges) are arrays; integers between 2^51 and 2^53 - 1 go out as `int8` and come back
-  as strings; `numeric` keeps its scale (`'0.0000'`).
+  (`uuid[]`) are arrays, except `integer[]` / `real[]`: `Int32Array` / `Float32Array` in binary
+  results, plain arrays in text results (`.simple()`, `prepare: false`, a parameterless query's
+  first run) or when nested or holding a `NULL` -- `Array.from()` reads both; ranges are strings;
+  integers between 2^51 and 2^53 - 1 go out as `int8` and come back as strings; `numeric` keeps
+  its scale (`'0.0000'`).
 - A value the client cannot decode rejects only its query -- but a write with `RETURNING` may
   already be stored: do not retry blindly; cast to `text` or use `.raw()`.
 
@@ -94,7 +98,7 @@ The result array carries `count`, `command`, `lastInsertRowid`, `affectedRows` (
 
 | Property | PostgreSQL | MySQL / MariaDB | SQLite |
 |---|---|---|---|
-| `affectedRows` | Rows written; `0` for reads | same | same |
+| `affectedRows` | Rows written; `0` for reads, `CREATE TABLE AS`, and a `SELECT` whose CTE writes | Rows written; `0` for reads and MariaDB `INSERT ... RETURNING` (rows in `count`) | Rows written; `0` for reads |
 | `lastInsertRowid` | `null`: use `RETURNING` | First `AUTO_INCREMENT` value | `rowid` of the last insert |
 | `command` | Tag (`'INSERT'`) | `null` | First keyword |
 | `columns` | `{ name, type: <OID>, table, number }[]` | `{ name, type, table, length, flags }[]` | `null` |

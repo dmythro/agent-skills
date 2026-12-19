@@ -195,8 +195,10 @@ A removed option stops the check before any file is checked, exactly as `tsc` 7 
 ```
 
 A pre-commit hook checks the staged files only: `bun check --no-script --no-follow-imports <files>` (v1.5+)
-reports their errors with the whole project loaded. A change can still break a file that
-imports it, so keep the whole-project run in CI.
+reports their errors with the whole project loaded. It reads the working tree, not the index:
+run it after `git stash --keep-index --include-untracked` (and `git stash pop` after) so a partly
+staged file is checked as committed. A change can still break a file that imports it, so keep
+the whole-project run in CI.
 
 ## Differences From tsc
 

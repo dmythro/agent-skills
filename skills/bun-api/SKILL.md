@@ -12,7 +12,7 @@ description: >-
 
 # Bun Runtime API
 
-**Which Bun runtime API to use instead of a Node.js built-in or an npm package, and the rules that keep Bun code correct.** This file holds the rules and the API map; the References table names the reference and the Bun doc page for each topic. Bun runs TypeScript directly (`bun file.ts`, no build step) and never type checks while running: that is `bun check` (`bun-cli` skill).
+**Which Bun runtime API to use instead of a Node.js built-in or an npm package, and the rules that keep Bun code correct.** This file holds the rules and the API map; the References table names the reference and the Bun doc page for each topic. Bun runs TypeScript directly (`bun file.ts`, no build step) and never type checks while running: that is `bun --check`, which no `check` script shadows (`bun-cli` skill).
 
 **Verified against Bun v1.5.0** (2026-12-18). This skill describes Bun 1.5; `v1.5+` marks what
 1.4.x lacks. On 1.4.x, read `references/migration-1.5.md` first.
@@ -48,7 +48,7 @@ The 1.4.x releases: `references/migration-1.4.md`, Version Guide.
 5. **Before upgrading Bun, or when code behaves differently across versions, read the migration references** (References, last two rows): the shipped docs describe only the current release.
 6. **Values go into `Bun.$` and `Bun.sql` only through `${}`.** The shell escapes interpolated values and expands globs written in the template only; SQL templates bind parameters -- never build either string by hand (`shell-and-process.md`, `sql-client.md`).
 7. **`Bun.serve()` runs in production mode unless started with `bun --hot` or `--watch`** (v1.5+; 1.4: development unless `NODE_ENV=production`). An uncaught handler error answers a bare `500` with no stack: run dev servers with `bun --hot`, or pass `development: true` (`http-server.md`).
-8. **Keep a process alive with a server, socket, or timer, never `await new Promise(() => {})`:** an unsettled top-level await exits with code 13 (v1.5+; 1.4 exited 0).
+8. **Keep a process alive with a server, socket, or timer, never `await new Promise(() => {})`:** an unsettled top-level await exits with code 13 (v1.5+; 1.4 waited forever).
 9. **`Bun.write(path, archive)` honors `compress` on 1.5; on 1.4.x it writes a plain tar** -- there write `await archive.bytes()` (`archive-and-compression.md`).
 10. **`Bun.hash()` returns a `bigint`:** `Number(Bun.hash(key) % 16n)`, never `% 16`. Hash a file's bytes, never the `BunFile` (`hashing.md`).
 11. **Keep a `bun:sqlite` transaction function synchronous** -- work after an `await` runs outside the transaction. Await first, then pass the results in (`sqlite-and-data.md`, Transactions).
@@ -88,7 +88,7 @@ The 1.4.x releases: `references/migration-1.4.md`, Version Guide.
 | Markdown | `markdown.html()` / `.ansi()` / `.react()` / `.render()` | `marked`, `remark`, `markdown-it` | `parsers.md` |
 | Fast and cryptographic hashes | `Bun.hash()`, `Bun.CryptoHasher` | `crypto.createHash` | `hashing.md` |
 | Passwords | `Bun.password` (argon2id by default, or bcrypt) | `bcrypt`, `argon2` packages | `hashing.md` |
-| Schedules | `Bun.cron()` -- in-process or OS-level; local time, `{ tz }` for a fixed zone | `node-cron` | `cron-and-secrets.md` |
+| Schedules | `Bun.cron()` -- in-process or OS-level; local time, `{ tz }` (in-process only) for a fixed zone | `node-cron` | `cron-and-secrets.md` |
 | Local credentials | `Bun.secrets` (experimental) | a credentials dotfile | `cron-and-secrets.md` |
 | Images | `Bun.Image` | `sharp`, `jimp` | `image.md` |
 | Headless browser | `Bun.WebView` | Playwright, Puppeteer | `webview.md` |
@@ -120,5 +120,5 @@ Skill references are under `references/`; Bun's docs under `node_modules/bun-typ
 | Cookies, CSRF | -- | `runtime/cookies.mdx`, `runtime/csrf.mdx` |
 | String-eval lockdown | `bun-cli` skill | `runtime/code-generation-from-strings.mdx` |
 | Node.js compatibility | -- | `runtime/nodejs-compat.mdx` |
-| What 1.5.0 added and changed under 1.4 code | `migration-1.5.md` | -- |
+| What 1.5.0 added and changed under 1.4 code; where it differs from its docs (Known Issues) | `migration-1.5.md` | -- |
 | Project on 1.4.x or older, or upgrading from it | `migration-1.5.md`, then `migration-1.4.md` (its Version Guide lists the 1.4.x files) | -- |

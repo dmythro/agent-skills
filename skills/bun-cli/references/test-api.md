@@ -113,7 +113,7 @@ vi.stubEnv('API_URL', 'x'); vi.stubGlobal('fetch', fn)   // v1.5+
 
 | Call | Hoisted above imports | Who sees the mock |
 |---|---|---|
-| top-level `vi.mock()`, `jest.mock()`, `vi.hoisted()` (v1.5+) | yes | `vi.mock`: your code only -- a package in `node_modules` importing it gets the real one; `jest.mock`: every importer |
+| top-level `vi.mock()`, `jest.mock()`, `vi.hoisted()` (v1.5+) | yes | `vi.mock`: your code only -- a package in `node_modules` importing it gets the real one, except a built-in (`node:fs`), mocked for every importer; `jest.mock`: every importer |
 | `mock.module()`, `vi.doMock()`, `jest.doMock()`, calls inside a block or function | no | `mock.module`: every importer, also modules already loaded |
 
 ```typescript
@@ -125,9 +125,11 @@ vi.mock('./mailer', async (importOriginal) => ({
 }))
 ```
 
-- The mocked module exports only what the factory returns; reading another export throws
-  `No "x" export is defined on the mock`. A factory may read a top-level `const` that holds a
-  primitive literal; anything else goes through `vi.hoisted()`.
+- An export the factory leaves out throws `No "x" export is defined on the mock` under
+  `vi.mock` / `vi.doMock`, and is `undefined` under `jest.mock`, `jest.doMock` and `mock.module`
+  -- except in a loaded module they update in place, which keeps the original (1.5.0). A factory
+  may read a top-level `const` that holds a primitive literal; anything else goes through
+  `vi.hoisted()`.
 - `vi.mock(path)` with no factory automocks (v1.5+; threw before): `__mocks__/<file>` next to the
   module, `__mocks__/<package>` in the directory `bun test` runs from, else the real module with
   functions returning `undefined`. `{ spy: true }` keeps implementations and records calls.
@@ -147,7 +149,9 @@ vi.runOnlyPendingTimers(); vi.getTimerCount(); vi.clearAllTimers()
 vi.useRealTimers()
 ```
 
-- Every sync function has an `*Async` twin (v1.5+); `requestAnimationFrame` is faked too.
+- `advanceTimersByTime`, `advanceTimersToNextTimer`, `runAllTimers` and `runOnlyPendingTimers`
+  have `*Async` twins (v1.5+); `clearAllTimers`, `runAllTicks` and `advanceTimersToNextFrame` do
+  not. `requestAnimationFrame` is faked too.
 - `advanceTimersByTime(0)` does not move the clock; a second `useFakeTimers()` drops pending
   timers; `runAllTimers()` throws after 100,000 timers under `jest` (10,000 under `vi`) when a
   `setInterval` keeps adding them.

@@ -10,7 +10,7 @@
 
 | Flag | Description |
 |---|---|
-| `--frozen-lockfile` | Fail if `bun.lock` would change (CI); also when a direct dependency is locked outside its range. `bun ci` is the same |
+| `--frozen-lockfile` | Fail if `bun.lock` would change (CI); also when a direct dependency is locked outside its range. `bun ci` is the same. **With no lockfile at all it installs from `package.json`, writes none, and exits 0**: check in CI that `bun.lock` exists |
 | `--dry-run` | Write nothing, run no lifecycle scripts |
 | `--production`, `--omit dev\|optional\|peer` | Skip devDependencies; skip a dependency type |
 | `--lockfile-only` | Write the lockfile, install nothing |
@@ -21,7 +21,7 @@
 | `--concurrent-scripts N`, `--network-concurrency N` | Parallel lifecycle scripts; network requests (default 64) |
 | `--linker hoisted\|isolated` | Layout; default from the lockfile's `configVersion` (`workspaces-and-layout.md`) |
 | `--backend clonefile\|hardlink\|clonefile_each_dir\|copyfile\|symlink` | How files land: `clonefile` (macOS default), `hardlink` (Linux/Windows default), `copyfile` (fallback); `symlink` links to the configured cache path and needs `--preserve-symlinks` at run time |
-| `--offline`, `--prefer-offline` | Never touch the network (a missing package fails by name); or cached manifests regardless of age |
+| `--offline`, `--prefer-offline` | Never touch the network (a missing required package fails by name; an uncached optional one is skipped); or cached manifests regardless of age |
 | `--minimum-release-age 3d` | Only versions at least this old (`90m`, `12 hours`, `2 weeks`; a number is seconds) |
 | `--minimum-release-age-excludes list` | Exempt names, or one `name@version`; replaces the bunfig list |
 | `--cpu`, `--os`, `--libc glibc\|musl\|*` | Another platform's optional dependencies: `--libc musl` installs an Alpine image's native packages from a glibc machine |
@@ -88,7 +88,7 @@ lists peers that ended out of range.
 | Field | Meaning |
 |---|---|
 | `lockfileVersion` | Format: `2` for a lockfile Bun 1.4+ creates, `3` once nested or version-scoped overrides exist; an existing `1` stays `1` until then. **Bun 1.3 reads only `0` and `1`**: check every CI pin before committing |
-| `configVersion` | Install defaults: `1` for lockfiles created on Bun 1.3.2+, `0` for older and migrated ones. The linker follows it, not the Bun version, so an upgrade never relayouts a project |
+| `configVersion` | Install defaults: `1` for lockfiles created on Bun 1.3.2+ or migrated from pnpm, `0` for older ones and npm or yarn migrations. The linker follows it, not the Bun version, so an upgrade never relayouts a project |
 
 GitHub and tarball dependencies carry a SHA-512 hash like npm packages. Lockfile v2 also requires
 an integrity hash for an npm package resolved outside the configured registry and validates git
@@ -99,7 +99,8 @@ entries against path traversal.
 `--offline` fits CI jobs that restore `~/.bun/install/cache` and air-gapped machines. Installs
 fetch only what they place (not `--production`-skipped groups or other platforms' optional
 packages), so warm an `--offline` cache with an install that places the same packages on the same
-platform; otherwise `--offline: "left-pad" is not in the cache`.
+platform; otherwise `--offline: "left-pad" is not in the cache`. An uncached optional package (a
+platform's native build) is skipped without an error, so the install passes without it.
 
 ```dockerfile
 COPY package.json bun.lock ./

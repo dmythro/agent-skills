@@ -10,7 +10,7 @@
 |---|---|
 | `-t, --test-name-pattern regex` | **Filter by test name.** `--grep` is an alias (not in `--help`) |
 | positional args, `--filter` | Filter by **file path**, not test name (`bun test foo bar`) -- see below |
-| `--files-from list.txt` | Test file paths from a file, one per line, besides positional ones (v1.5+) |
+| `--files-from list.txt` | Test file paths from a file, one per line (v1.5+); extra positional args must be paths (`./t/b.test.ts`): a filter (`foo`, `t/b.test.ts`) is an error |
 | `--timeout ms` | Per-test timeout (default 5000) |
 | `--bail[=N]` | Stop after N failures (default 1) |
 | `--retry N` | Default retry count; a test's `{ retry: N }` wins |

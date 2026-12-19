@@ -25,7 +25,7 @@ const fingerprint = Bun.hash(await Bun.file('data.bin').bytes())
 | `wyhash` (default), `rapidhash` | 64-bit `bigint` | Hash tables, dedup |
 | `xxHash3`, `xxHash64` / `xxHash32` | `bigint` / `number` | Interop with xxHash |
 | `crc32`, `adler32` (takes no seed) | 32-bit `number` | Checksums |
-| `cityHash64` / `cityHash32` | `bigint` / `number` | Hash tables, fingerprints |
+| `cityHash64` / `cityHash32` (takes no seed) | `bigint` / `number` | Hash tables, fingerprints |
 | `murmur64v2` / `murmur32v2`, `murmur32v3` | `bigint` / `number` | Distributed systems |
 
 ## Bun.CryptoHasher

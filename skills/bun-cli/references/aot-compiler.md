@@ -39,11 +39,11 @@ A `"compile"` script in `package.json` shadows the command; `--no-script` runs t
 | Platform | Builds only for the machine it runs on (Linux, macOS, Windows; x64, arm64); cross-compile with `--no-aot --target ...` |
 | Mode | Production unless `--development`; `NODE_ENV`, `BUN_ENV`, `process.platform` and `process.arch` are build-time constants |
 | Config at run time | No `.env`, no `bunfig.toml` unless `--compile-autoload-dotenv` / `--compile-autoload-bunfig` |
-| Files read at run time | `node:fs` / `Bun.file()` reads fail with `ENOENT` unless embedded with `--asset` (read-only) |
+| Files read at run time | Paths beside the source (`import.meta.dir`, `new URL('./x', import.meta.url)`) fail with `ENOENT` unless embedded with `--asset` (read-only); working-directory and absolute paths read the disk |
 | `import()` / `require()` | Only code in the build; a non-constant path compiles every matching file; else `--aot-allow-code-from-disk` (larger, slower) |
 | `eval`, `new Function`, `node:vm` | Work, interpreted (slow); `EvalError` when the build cannot see the path to `Function` |
 | Built-ins | Most built-in methods cannot be replaced (`TypeError`, build error `TS100014`); module loader hooks do not work |
-| Unsupported | Macros, breakpoints and `debugger` (use `--compile-inspector`), `--preload` / `preload`, ShadowRealm, `?raw` / `?url` imports, over 32 GB of objects per thread without `--aot-huge-heap` |
+| Unsupported | Macros, breakpoints, stepping and `debugger` (`--compile-inspector` gives only the console, heap snapshots and CPU profiles: debug the source with `bun --inspect-brk ./app.ts`), `--preload` / `preload`, ShadowRealm, `?raw` / `?url` imports, over 32 GB of objects per thread without `--aot-huge-heap` |
 | Packages that do not work | Module-loader hooks: `module-alias`, `tsconfig-paths`, `pirates`, `@babel/register`, `require-in-the-middle`, OpenTelemetry auto-instrumentation; also `core-js` 2, `es5-shim`, `zone.js`, `nock`, `ses`, `tar` 6. `express`, `pino`, `typescript`, `jest-worker` need help finding files (`compiler/libraries`) |
 | Errors | `fn.toString()` has no types; `const` read before declaration throws; stack paths are relative to the build folder |
 

@@ -103,7 +103,8 @@ as `GET`).
   `304`, and `HEAD`; `redirect: 'error'` rejects only on 301/302/303/307/308.
 - An unhandled rejected `fetch()` exits the process with code 1.
 - A `Content-Length` that disagrees with a `ReadableStream` body rejects with
-  `ERR_HTTP_CONTENT_LENGTH_MISMATCH` before sending.
+  `ERR_HTTP_CONTENT_LENGTH_MISMATCH` after the headers went out: a shorter body sends every chunk
+  and rejects when the stream ends; a longer one stops before the chunk that overflows.
 
 ### Streaming
 

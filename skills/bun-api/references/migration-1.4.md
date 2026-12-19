@@ -153,7 +153,8 @@ between: those are the edits an upgrade can force.
 
 ## Files, Modules, Parsers
 
-- **`fs.rmdir` rejects `{ recursive: true }`** with `ERR_INVALID_ARG_VALUE`. Use
+- **`fs.rmdir` rejects `{ recursive: true }`** with `ERR_INVALID_ARG_VALUE` (release notes; 1.5.0
+  still removes the tree: `migration-1.5.md`, Known Issues). Use
   `fs.rm(path, { recursive: true, force: true })`.
 - **Exceptions thrown inside `node:fs`, `node:dns`, and `crypto.pbkdf2` callbacks** are now
   `uncaughtException`, not `unhandledRejection`. Move the handler.

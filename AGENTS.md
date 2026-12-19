@@ -197,6 +197,11 @@ Most tasks run the newest release, so a Bun skill pays only for that line in the
 
 - **`SKILL.md` and topic references describe the current line** (1.5 today). Tag only what the previous line lacks (`v1.5+`); keep a short "1.4.x: old behavior" clause only where code written for one line breaks silently on the other.
 - **History lives in `references/migration-<line>.md`**: what the line added, the changes most likely to bite (change, symptom, fix), smaller changes, and the fixes worth upgrading for. Mark claims taken from release notes rather than reproduced.
+- **Known Issues are the patch checklist.** Each `migration-<line>.md` lists where the release
+  differs from its own docs, types or release notes -- reproduced, never inferred -- with a
+  one-line repro, the workaround's topic section, and the `oven-sh/bun` issue or "none found".
+  Before re-pinning a patch, re-run every repro: drop a fixed one there and in its topic file,
+  and name the fix in the Version Guide row.
 - **The Version Guide in `SKILL.md` holds the current line's rows**; older rows move verbatim to the top of their line's migration file. The References table has one row for the current migration file and one for older ones.
 - **When a new line ships**: move the Version Guide rows into the old line's migration file, drop the old tags from topic files (the migration file already states them), write the new migration file, and re-pin.
 

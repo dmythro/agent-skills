@@ -22,8 +22,9 @@ client.close()
 
 - **`rediss://` verifies the certificate against the URL host.** A mismatch rejects the first
   command with `ERR_TLS_CERT_ALTNAME_INVALID`, so reaching Redis by IP or through a port-forward
-  to `localhost` fails: connect by the certificate's name, or pass
-  `tls: { rejectUnauthorized: false }`.
+  to `localhost` fails: connect by the certificate's name, or pass the name it carries as
+  `tls: { serverName: 'redis.internal' }`. Never `rejectUnauthorized: false`: anyone could then
+  impersonate the server and receive its credentials.
 - An invalid database in the URL (`redis://host/notadb`) throws; a database the server refuses
   makes `connect()` reject (v1.5+; 1.4 wrote to database `0`). An empty `REDIS_URL` counts as
   unset (v1.5+).

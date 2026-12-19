@@ -65,6 +65,8 @@ console.log(`Listening on ${server.url}`)
 `{ dir }` replaces `express.static`, `serve-static`, and `sirv`. Files stream with `sendfile`,
 with `Content-Type`, `Last-Modified`, a weak `ETag`, `304`, `206`, and `If-Range` handled. A
 directory without a trailing slash gets `301`; with one, `index.html`. Missing files: `404`.
+**Dotfiles are served** (`/static/.env` returns the file), unlike `express.static`: keep secrets
+out of `dir`.
 
 - Paths are percent-decoded once; non-canonical paths (`.`, `..`, empty segments, `%2F`) get
   `404`. Linux opens with `openat2(RESOLVE_IN_ROOT)`, so symlinks cannot escape; macOS and

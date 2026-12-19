@@ -24,7 +24,7 @@ bun fmt --staged                     # only staged files, then stage them again 
 bun fmt --changed                    # files that differ from the default branch, untracked included
 bun fmt --changed=origin/dev         # ... from another ref
 bun fmt --stdin-filepath src/a.ts < src/a.ts   # format stdin as this file, print the result
-bun fmt --init                       # add a [fmt] section to bunfig.toml
+bun fmt --no-script --init           # add a [fmt] section to bunfig.toml (a fmt script would get --init)
 bun fmt --doctor                     # how Bun reads your config, which packages you can uninstall
 bun fmt --debug-check                # write nothing; fail if formatting would change a file's meaning
 bun fmt --no-script --check          # the formatter, even when package.json has a "fmt" script

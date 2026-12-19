@@ -16,9 +16,10 @@ bun build --library ./src/index.ts                       # publishable package i
 
 **Builds are production by default (v1.5+):** `process.env.NODE_ENV` is inlined as
 `"production"` whatever `NODE_ENV` says, `--watch` included; `--development` or
-`development: true` builds for development. 1.4.x built for development when `NODE_ENV` was
-unset, shipping React's development build. `--react-fast-refresh`, `"jsx": "react-jsxdev"`, and
-`bun-plugin-svelte`'s dev mode need `--development`.
+`development: true` builds for development. CLI `--env=disable` leaves `process.env.NODE_ENV` in
+the bundle (a browser throws on it) unless `--define` sets it. 1.4.x built for development when
+`NODE_ENV` was unset, shipping React's development build. `--react-fast-refresh`,
+`"jsx": "react-jsxdev"`, and `bun-plugin-svelte`'s dev mode need `--development`.
 
 **`bun build` ignores unknown flags without a word** (1.5.0): check `--help` before trusting one.
 It refuses to overwrite an input file unless `--allow-overwrite` (v1.5+).
@@ -28,7 +29,7 @@ It refuses to overwrite an input file unless `--allow-overwrite` (v1.5+).
 | Flag | Description |
 |---|---|
 | `--outdir path`, `--outfile path` | Output directory, or one file |
-| `--target browser\|bun\|node` | Default `browser`; `bun` and `node` keep their built-ins external |
+| `--target browser\|bun\|node` | Default `browser` (`node` with `--library`); `bun` and `node` keep their built-ins external, `browser` stubs `node:fs` and polyfills `node:path` |
 | `--format esm\|cjs\|iife` | Default `esm`; `cjs` with `--bytecode` |
 | `--production`, `--development` | Minify + production; development build (default: production, not minified) |
 | `--check` | Type check first; nothing is written on an error (`type-checking.md`) |
@@ -141,7 +142,10 @@ const result = await Bun.build({
   plugins: [myPlugin],
   throw: false,
 })
-if (!result.success) for (const log of result.logs) console.error(log)
+if (!result.success) {
+  for (const log of result.logs) console.error(log)
+  process.exit(1)               // throw: false returns instead of rejecting: fail the script yourself
+}
 for (const o of result.outputs) console.log(o.path, o.kind, o.size)   // kind: 'entry-point' | 'chunk' | 'asset' | 'sourcemap' | 'bytecode' | 'declaration' | 'aot-source'
 ```
 

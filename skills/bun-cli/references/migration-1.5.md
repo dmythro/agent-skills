@@ -135,6 +135,30 @@ initialization is `undefined` in the dev server.
   a same-named workspace; `bun patch` places hunks by context and fails on a hunk that does not
   apply; git dependencies need Git 2.24+.
 
+## Known Issues in 1.5.0
+
+Where 1.5.0 differs from its own docs, types or release notes, each reproduced on 1.5.0
+(macOS arm64, 2026-12-19). On a new patch release, re-run each repro before re-pinning: drop a
+fixed one here and in its topic file, and name the fix in the Version Guide row.
+
+1. **`--compile` with `--target=node`, or `--target=browser` and a non-HTML entry, builds a native
+   executable and exits 0.** Docs: both are unsupported. Repro:
+   `bun build --compile --target=browser ./app.tsx --outfile app.html && file app.html` (Mach-O).
+   Instead: an HTML entry (`executables.md`, Browser Target). Issue: none found.
+2. **`mock.module()` and `jest.doMock()` on an already loaded module keep the exports the factory
+   left out.** Docs: such an export is `undefined`. Repro: import `* as m`, then
+   `mock.module('./m.ts', () => ({ a }))`; `m.b` is still the real one. Instead: return every
+   export the test reads (`test-api.md`, Module Mocks). Issue: none found.
+3. **`env: 'disable'` means three things.** `Bun.build({ env: 'disable' })` inlines `NODE_ENV`; CLI
+   `--env=disable` leaves `process.env.NODE_ENV`, which throws in a browser; the CLI default,
+   documented as `disable`, inlines it. Repro: `bun build a.ts` vs `bun build a.ts --env=disable`
+   on `console.log(process.env.NODE_ENV)`. Instead: omit `--env=disable` for browser bundles
+   (`bundling.md`). Issue: https://github.com/oven-sh/bun/issues/19508 (the API side).
+4. **`--dts` on the default `browser` target drops `<entry>.aot.ts`** (a warning) when the entry
+   imports a Node built-in: the stub fails the `.aot.ts` type check. Docs: one per entry.
+   Instead: `--target=node` or `--library`. Related:
+   https://github.com/oven-sh/bun/issues/51166 (the check ignores `types: ["node"]`).
+
 ## Fixed in 1.5.0
 
 Upgrade rather than work around these (notes):

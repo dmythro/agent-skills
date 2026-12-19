@@ -2,7 +2,8 @@
 
 > Every key: `node_modules/bun-types/docs/runtime/bunfig.mdx`.
 
-`bunfig.toml` sits in the project root; `$HOME/.bunfig.toml` holds global settings, and
+`bunfig.toml` sits in the project root; `$HOME/.bunfig.toml` holds global settings for the
+package manager only (`install`, `add`, `pm`, `bunx`; `bun run` and `bun test` ignore it), and
 `-c path` / `--config=path` picks another file (v1.5+ honors the path; 1.4.x ignored it). It is
 strict TOML: quote every string (`linker = "isolated"`), or Bun stops at startup with
 `TOML Parse error: Strings must be quoted`. A project's `bunfig.toml` wins over `.npmrc` for the
