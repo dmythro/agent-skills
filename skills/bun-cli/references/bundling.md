@@ -1,248 +1,182 @@
 # Bundling Reference
 
-> `bun build --help` is authoritative for flags. Concepts:
-> `node_modules/bun-types/docs/bundler/**/*.mdx` (`index.mdx`, `loaders.mdx`, `plugins.mdx`,
-> `macros.mdx`). Standalone executables and bytecode: `executables.md`. 1.4 changes:
-> `migration-1.4.md`.
-
-## bun build
-
-Bundle TypeScript/JavaScript for distribution.
+> `bun build --help` lists the common flags; every flag: `https://bun.com/docs/bundler`.
+> Concepts: `node_modules/bun-types/docs/bundler/` (`index.mdx`, `loaders.mdx`, `plugins.mdx`,
+> `macros.mdx`, `css.mdx`). Executables and bytecode: `executables.md`; `bun compile`:
+> `aot-compiler.md`. What 1.5 changed: `migration-1.5.md`.
 
 ```bash
-bun build [flags] <entrypoint(s)>
+bun build ./src/index.ts --outdir ./dist                 # production build, not minified
+bun build ./src/index.ts --outdir ./dist --production    # + minify
+bun build ./app.tsx --outdir dist --watch --development  # development build (React dev, HMR transforms)
+bun build "./pages/**/*.ts" --outdir dist                # glob entry points (v1.5+)
+bun build ./src/index.ts --outdir dist --dts             # + .d.ts per reachable file (v1.5+)
+bun build --library ./src/index.ts                       # publishable package in ./dist (v1.5+)
 ```
 
-### Output Flags
+**Builds are production by default (v1.5+):** `process.env.NODE_ENV` is inlined as
+`"production"` whatever `NODE_ENV` says, `--watch` included; `--development` or
+`development: true` builds for development. 1.4.x built for development when `NODE_ENV` was
+unset, shipping React's development build. `--react-fast-refresh`, `"jsx": "react-jsxdev"`, and
+`bun-plugin-svelte`'s dev mode need `--development`.
+
+**`bun build` ignores unknown flags without a word** (1.5.0): check `--help` before trusting one.
+It refuses to overwrite an input file unless `--allow-overwrite` (v1.5+).
+
+## Flags
 
 | Flag | Description |
 |---|---|
-| `--outdir path` | Output directory |
-| `--outfile path` | Output to single file (mutually exclusive with --outdir) |
-| `--check` | Type check the entry points and everything they import first; a type error fails the build and nothing is written (v1.4.3+). See `type-checking.md` |
-| `--splitting` | Enable code splitting (ESM format only) |
-| `--min-chunk-size N` | With `--splitting`, fold side-effect-free chunks smaller than N source bytes into their loader; `16384` suits browser builds (v1.4.1+) |
-| `--no-module-preload` | With `--splitting --target browser`, skip the default `<link rel="modulepreload">` links (v1.4.1+) |
-| `--no-split-require` | With `--splitting --target bun`, inline a `require()`'d ES module instead of emitting a chunk (v1.4.1+) |
-| `--no-deprecated-namespace-object-setters` | Getter-only `import * as ns` objects; the future default (v1.4.1+) |
-| `--sourcemap mode` | `external`, `inline`, `linked`, `none` (default: none) |
-| `--minify` | Minify all (shorthand for below three flags) |
-| `--minify-syntax` | Minify syntax only |
-| `--minify-whitespace` | Minify whitespace only |
-| `--minify-identifiers` | Minify identifiers only |
-| `--root path` | Root directory for computing entry point paths in output |
+| `--outdir path`, `--outfile path` | Output directory, or one file |
+| `--target browser\|bun\|node` | Default `browser`; `bun` and `node` keep their built-ins external |
+| `--format esm\|cjs\|iife` | Default `esm`; `cjs` with `--bytecode` |
+| `--production`, `--development` | Minify + production; development build (default: production, not minified) |
+| `--check` | Type check first; nothing is written on an error (`type-checking.md`) |
+| `--dts` | `.d.ts` per source file reachable from the entry, plus `<entry>.aot.ts` (the bundle with types); needs `--outdir`, implies `--check`, not with `--compile` (v1.5+) |
+| `--library` | `--dts` build plus a `package.json` with `exports` (`aot`, `types`, `default`), `types`, `files`, in `--outdir` (default `dist`); `--format=cjs` for CommonJS. Publish: `cd dist && bun publish` (v1.5+) |
+| `--splitting` | Code splitting (ESM); chunks that always load together merge |
+| `--min-chunk-size N` | With `--splitting`, fold side-effect-free chunks under N source bytes into one more entries load; `16384` suits browser builds |
+| `--no-module-preload` | With `--splitting --target browser`: no `<link rel="modulepreload">` |
+| `--no-split-require` | With `--splitting --target bun`: keep a `require()`d ES module in the calling chunk |
+| `--sourcemap linked\|inline\|external\|none` | Stylesheets get `.css.map` too; `--outfile` puts the map beside it |
+| `--input-sourcemaps` | Follow the inputs' source maps back to original files (v1.5+) |
+| `--minify`, `--minify-syntax`, `--minify-whitespace`, `--minify-identifiers` | Minify all, or one part |
+| `--minify-restructure` | Also rewrite branches, loops and calls; not part of `--minify`; changes `fn.toString()` (v1.5+) |
+| `--keep-names` | Keep function and class names when minifying (bundles grow 11-12%) |
+| `--css-target list` | Oldest browsers for CSS, e.g. `chrome80,safari14`; `esnext` compiles nothing away (v1.5+) |
+| `--drop-labels DEV,TEST` | Remove statements with these labels: `DEV: console.log(state)` (v1.5+) |
+| `--drop console` | Remove calls such as `console.*` |
+| `--legal-comments none\|inline\|eof\|linked\|external` | Where license comments go (v1.5+) |
+| `--line-limit N` | Wrap minified lines after N bytes (v1.5+) |
+| `--define K:V`, `--feature FLAG` | Constant replacement (also `a["b"]`, `a?.b`; wins over `--env`); `feature()` from `bun:bundle` |
+| `--env disable\|inline\|PREFIX_*` | Inline `process.env.*`; values come from `.env.production` even with `NODE_ENV=test` -- choose another file with `--env-file` |
+| `--loader .ext:loader` | Map an extension to a loader (Loaders below); the longest extension wins (`.module.css`) |
+| `--jsx-runtime automatic\|classic\|preserve` | `preserve` leaves JSX for another tool (v1.5+) |
+| `--jsx-import-source`, `--jsx-factory`, `--jsx-fragment` | Win over `tsconfig.json` (v1.5+; 1.4.x let `tsconfig.json` win) |
+| `--tsconfig-override path`, `--tsconfig-raw json` | Use this tsconfig file; or this JSON in place of every `tsconfig.json` (v1.5+) |
+| `--external pkg`, `--packages external\|bundle` | Keep imports out; `--external` also works on Node built-ins in browser builds (v1.5+) |
+| `--conditions`, `--main-fields`, `--extension-order`, `--preserve-symlinks` | Resolution |
+| `--entry-naming`, `--chunk-naming`, `--asset-naming` | `[name]`, `[ext]`, `[dir]`, `[hash]` (8 chars), `[hash9]`-`[hash13]` |
+| `--public-path`, `--root` | Asset URL prefix; root for entry paths |
+| `--banner`, `--footer` | Text around the output (`"use client"`) |
+| `--abs-paths code,log,metafile` | Absolute paths there (v1.5+) |
+| `--metafile path`, `--metafile-md path` | esbuild-format metadata (assets listed in `outputs`); Markdown module graph for reading or an LLM |
+| `--react-compiler` | React Compiler without Babel |
+| `--allow-unresolved glob`, `--reject-unresolved` | Unresolvable dynamic `import()` / `require()` |
+| `--tree-shaking false` | Keep unused top-level code (default `true` unless `--no-bundle`) |
+| `--no-bundle` | Transpile only; keeps the hashbang, applies `--banner`, writes a map with `--sourcemap`, copies asset entry points to `--outdir` |
+| `--deprecated-namespace-object-setters` | Deprecated; see Output Semantics |
 
-### Code Splitting (v1.4.1 behavior)
+## Loaders
 
-With `--splitting`, code shared between an entry and its lazy routes stays in the entry's chunk,
-browser builds get `<link rel="modulepreload">` for every chunk an entry or `import()` loads,
-`require()` of an ES module is its own chunk under `--target bun`, and `export * as` /
-`const { x } = await import()` tree-shake unused exports. Details and the 1.4.0 diff:
-`migration-1.4.md`.
-
-### Bytecode
-
-`--bytecode`, `--bytecode-depth`, and `--no-optimize-bytecode` (with or without `--compile`):
-`executables.md`, Bytecode.
-
-### Target and Format
-
-| Flag | Description |
-|---|---|
-| `--target` | `browser` (default), `bun`, `node` |
-| `--format` | `esm` (default), `cjs`, `iife` |
-
-**Targets:**
-- `browser` -- For web browsers. Strips `node:` imports, polyfills APIs.
-- `bun` -- For Bun runtime. Marks Bun-native modules as external.
-- `node` -- For Node.js. Marks Node built-ins as external.
-
-**Formats:**
-- `esm` -- ES Modules (import/export)
-- `cjs` -- CommonJS (require/module.exports)
-- `iife` -- Immediately Invoked Function Expression (for `<script>` tags)
-
-### Module Resolution
-
-| Flag | Description |
-|---|---|
-| `--external pkg` | Exclude from bundle (repeatable) |
-| `--packages external` | Treat all packages as external |
-| `--packages bundle` | Bundle all packages (default for browser) |
-| `--conditions name` | Custom export conditions (repeatable) |
-| `--main-fields f1,f2` | Override package.json main field resolution |
-| `--extension-order .ts,.js` | Override module resolution extension order |
-
-### Naming and Paths
-
-| Flag | Description |
-|---|---|
-| `--entry-naming pattern` | Pattern for entry point output names |
-| `--chunk-naming pattern` | Pattern for chunk output names |
-| `--asset-naming pattern` | Pattern for asset output names |
-| `--public-path prefix` | URL prefix for assets (e.g., `/cdn/`) |
-
-Naming patterns support: `[name]`, `[ext]`, `[hash]`, `[dir]`, and `[hash9]` through `[hash13]`
-(v1.4.3+) for a wider minimum hash -- `[hash13]` is the full 64-bit hash.
-
-`[hash]` is 8 lowercase alphanumeric characters. As of v1.4.3, two different outputs that would
-print the same characters both get extra characters until they differ; before, large
-`--splitting` builds could fail with `Multiple files share the same output path`.
-
-Default: `[dir]/[name].[ext]` for entries, `./chunk-[hash].[ext]` for chunks, and
-`./[name]-[hash].[ext]` for assets. Nothing folds into the chunk of an entry whose name has no
-`[hash]` (v1.4.3+), so a page that loads `index.js?v=123` cannot run it twice.
-
-### Defines and Loaders
-
-| Flag | Description |
-|---|---|
-| `--define K=V` | Compile-time constant replacement (repeatable) |
-| `--loader .ext=type` | Map file extension to loader (repeatable) |
-| `--jsx-runtime automatic\|classic` | JSX transform mode. `solid` is an error as of v1.4.3 (it was accepted); Solid uses tsconfig `jsxImportSource: "solid-js"`, which now selects the automatic runtime instead of emitting `React.createElement` |
-| `--jsx-factory name` | JSX factory function (classic mode) |
-| `--jsx-fragment name` | JSX fragment (classic mode) |
-| `--jsx-import-source pkg` | JSX import source (automatic mode) |
-| `--tsconfig-override path` | Use specific tsconfig.json |
-
-**Loaders:** `js`, `jsx`, `ts`, `tsx`, `json`, `toml`, `css`, `text`, `file`, `base64`, `dataurl`, `binary`, `napi`, `wasm`
-
-### Banner and Footer
-
-| Flag | Description |
-|---|---|
-| `--banner:js "code"` | Prepend to JS output |
-| `--footer:js "code"` | Append to JS output |
-| `--banner:css "code"` | Prepend to CSS output |
-| `--footer:css "code"` | Append to CSS output |
-
-### Other Flags
-
-| Flag | Description |
-|---|---|
-| `--drop name` | Remove function calls (e.g., `--drop console` removes console.*) |
-| `--ignore-dce-annotations` | Ignore `/* @__PURE__ */` and `sideEffects` |
-| `--metafile [path]` | Bundle metadata in esbuild's format -- works with esbuild's analyzer (v1.3.6+). With `--splitting`, each split `import()` in `inputs` carries `entryPoint`, the `inputs` key of the file it loads, and `outputs[...].bytes` is accurate (v1.4.3+) |
-| `--metafile-md [path]` | Module graph as a Markdown report, for reading or an LLM: summary, largest inputs, per-entry breakdown, dependency chains (v1.3.8+) |
-| `--server-components` | Experimental React Server Components support; gone from `bun build --help` in v1.4.4 but still accepted |
-| `--css-chunking` | Enable CSS code splitting |
-| `--emit-dce-annotations` | Emit dead code elimination annotations |
-| `--react-compiler` | Run React's auto-memoization compiler inside Bun's parser -- no Babel or SWC (v1.4+) |
-| `--react-fast-refresh` | React Fast Refresh transform |
-| `--feature NAME` | Compile-time flag for `feature()` from `bun:bundle`; the dead branch is removed |
-| `--allow-unresolved glob` | Permit unresolved dynamic `import()`/`require()` specifiers (default `*`) |
-| `--reject-unresolved` | Fail the build on any unresolvable dynamic specifier |
-| `--banner`, `--footer` | Prepend/append text (e.g. `"use client"`) |
-| `--keep-names` | Preserve function and class names when minifying |
-| `--packages external\|bundle` | Keep dependencies external or bundle them |
-
-**Changed in 1.4:** `--metafile` now sets a bundled import's `path` to the imported file's
-`inputs` key, so `metafile.inputs[path]` matches (it was the raw specifier or an absolute path).
-`--minify` no longer emits a bare `$` identifier, which shadowed jQuery in classic scripts. A
-bundled `import * as ns` namespace enumerates its exports in sorted order -- update snapshots
-that pinned the old order.
-
-### Bun.build() Options Without a CLI Flag
+`js`, `jsx`, `ts`, `tsx`, `json`, `jsonc`, `toml`, `yaml`, `xml`, `css`, `html`, `text`, `file`,
+`napi`, `wasm`, and (v1.5+) `binary` (`Uint8Array`), `base64`, `dataurl`, `copy` (copy to the
+output, keep the import), `empty` (leave the file out, e.g. CSS in a server bundle),
+`local-css` (any stylesheet as a CSS module), `global-css` (scope only `:local` names).
 
 ```typescript
-await Bun.build({
-  entrypoints: ['./src/index.tsx'],
-  reactCompiler: true,                          // same as --react-compiler (v1.4+)
-  optimizeImports: ['antd', '@mui/material'],   // prune barrel files (v1.3.10+)
-  metafile: true,                               // result.metafile, esbuild format
-  files: {                                      // bundle from memory (v1.3.6+)
-    '/app/index.ts': `import { greet } from "./greet.ts"; greet("World")`,
-    '/app/greet.ts': `export function greet(n: string) { return "Hello, " + n }`,
-  },
-})
+import logo from './logo.svg' with { type: 'dataurl' }   // bun build; --loader .svg:dataurl for all
+import bytes from './model.bin' with { type: 'bytes' }   // Uint8Array, in bun run too
+import source wasmModule from './add.wasm'                // compiled WebAssembly.Module (v1.5+)
+const pages = import.meta.glob('./pages/*.ts', { eager: true })   // Vite's API, in bun run too (v1.5+)
 ```
 
-`optimizeImports` skips the hundreds of files behind names you did not import from a barrel
-package. Packages declaring `"sideEffects": false` get this automatically; everything else
-needs the opt-in. `files` maps paths to strings, `Blob`s, or `TypedArray`s, and virtual paths
-take precedence over real ones -- handy for codegen and for stubbing a module in tests.
+`import.meta.glob` keys are paths; eager values are modules (`import: 'title'` picks one export),
+lazy values are `() => import(...)`. Vite's `?inline`, `?init`, `?worker`, `?url` suffixes work.
 
-### Compile-Time Feature Flags
+## CSS
 
-```typescript
-import { feature } from 'bun:bundle'
+- Default targets (v1.5+): Chrome 111, Edge 111, Firefox 114, Safari 16.4 -- `oklch()`, logical
+  properties and media query ranges stay as written. 1.4.x compiled for 2020-era browsers. Set
+  `--css-target` / `cssTarget`; for HTML imports in `Bun.serve()`, `cssTarget` under
+  `[serve.static]` in `bunfig.toml` (a prebuilt or compiled server ignores it: pass the flag).
+- `light-dark()` and `:dir()` are never polyfilled, whatever the target.
+- Build errors (v1.5+): a nested `@import`, a Sass-style `&-suffix`, an incomplete media query.
+  Bun no longer adds `px` to a unitless length, merges `border` / `transition` / `font`
+  longhands, or exports names used only inside `:global(...)` from a CSS module (it exports
+  `@keyframes` names).
 
-if (feature('SUPER_SECRET')) { /* removed unless --feature=SUPER_SECRET */ }
-```
+## Output Semantics
 
-Works in `bun build`, `bun run`, and `bun test`. Set via `--feature=FLAG` or `features: [...]`
-in `Bun.build()`.
+- Assigning through a bundled `import * as ns` object throws `TypeError` (v1.5+; 1.4.x ignored
+  it); a computed `ns[key] = v` fails the build. `--deprecated-namespace-object-setters` does
+  not restore the 1.4 behavior on 1.5.0 (the plain assignment becomes a build error).
+- Top-level `this` in an ES module is `undefined`. The `"module-sync"` export condition is
+  honored, as in Node: `require("react-router")` gets its ES module.
+- A directive such as `"use client"` in an entry point prints first in its output; directives in
+  imported files are dropped. CommonJS entries in `--format=iife` builds and CommonJS scripts on
+  an HTML page run.
+- Output bytes change across releases, so content hashes in file names change on upgrade.
+- A server bundle that includes `react-dom` but keeps `react` external: run it with
+  `NODE_ENV=production`.
 
-## Programmatic API
+## Bun.build()
 
 ```typescript
 const result = await Bun.build({
   entrypoints: ['./src/index.ts'],
   outdir: './dist',
-  target: 'browser',           // 'browser' | 'bun' | 'node'
-  format: 'esm',               // 'esm' | 'cjs' | 'iife'
+  target: 'browser',
+  format: 'esm',
+  development: false,          // default; true = --development
   splitting: true,
-  minChunkSize: 16 * 1024,     // fold small side-effect-free chunks into their loader (v1.4.1+, default 0)
-  modulePreload: true,         // default; false skips <link rel="modulepreload"> (v1.4.1+)
-  splitRequire: true,          // default with target 'bun'; false inlines require()'d ESM (v1.4.1+)
-  deprecatedNamespaceObjectSetters: false,  // getter-only namespace objects, the future default (v1.4.1+)
-  sourcemap: 'external',       // 'external' | 'inline' | 'linked' | 'none'
-  minify: true,                // or { syntax: true, whitespace: true, identifiers: true }
+  minChunkSize: 16 * 1024,
+  minify: { syntax: true, whitespace: true, identifiers: true, keepNames: true },  // or true
+  sourcemap: 'linked',
+  cssTarget: 'chrome111,safari16.4',
+  dropLabels: ['DEV'],
+  legalComments: 'eof',
+  dts: true,                   // outputs of kind 'declaration' and 'aot-source' (v1.5+)
+  check: true,                 // type check first
+  tsconfig: './tsconfig.build.json',   // replaces every tsconfig.json the build finds
   external: ['react'],
-  define: { 'process.env.NODE_ENV': '"production"' },
-  naming: {
-    entry: '[dir]/[name].[ext]',
-    chunk: '[name]-[hash].[ext]',
-    asset: '[name]-[hash].[ext]',
-  },
-  publicPath: '/cdn/',
-  loader: { '.svg': 'text' },
-  check: true,                 // type check first; a type error fails the build, nothing written (v1.4.3+)
-  tsconfig: './tsconfig.build.json',  // replaces every tsconfig.json the build would find -- honored as of v1.4.3, ignored before
-  metafile: true,              // Generate bundle analysis metadata
+  define: { __VERSION__: '"1.2.3"' },
+  naming: { entry: '[dir]/[name].[ext]', chunk: '[name]-[hash].[ext]', asset: '[name]-[hash].[ext]' },
+  loader: { '.svg': 'dataurl' },
+  reactCompiler: true,
+  optimizeImports: ['antd'],   // prune barrel files; automatic for "sideEffects": false packages
+  files: { '/virtual/a.ts': 'export const a = 1' },   // bundle from memory; wins over disk
+  metafile: true,
+  allowOverwrite: false,
   plugins: [myPlugin],
-  root: './src',
-  banner: '/* banner */',
-  footer: '/* footer */',
-  drop: ['console', 'debugger'],
-  treeshaking: true,
+  throw: false,
 })
-
-if (!result.success) {
-  for (const log of result.logs) {
-    console.error(log)
-  }
-}
-
-for (const output of result.outputs) {
-  console.log(output.path)   // Output file path
-  console.log(output.kind)   // 'entry-point' | 'chunk' | 'asset'
-  console.log(output.size)   // Size in bytes
-}
+if (!result.success) for (const log of result.logs) console.error(log)
+for (const o of result.outputs) console.log(o.path, o.kind, o.size)   // kind: 'entry-point' | 'chunk' | 'asset' | 'sourcemap' | 'bytecode' | 'declaration' | 'aot-source'
 ```
 
-## Build Plugins
+## Plugins
 
 ```typescript
 import type { BunPlugin } from 'bun'
 
-const myPlugin: BunPlugin = {
-  name: 'my-plugin',
+const plugin: BunPlugin = {
+  name: 'alias-react',
   setup(build) {
-    // Filter and transform modules
-    build.onLoad({ filter: /\.yaml$/ }, async (args) => {
-      const text = await Bun.file(args.path).text()
-      const data = parseYaml(text)
-      return {
-        contents: `export default ${JSON.stringify(data)}`,
-        loader: 'js',
-      }
-    })
-
-    // Resolve custom imports
-    build.onResolve({ filter: /^virtual:/ }, (args) => {
-      return { path: args.path, namespace: 'virtual' }
-    })
+    build.onResolve({ filter: /^react$/ }, (args) =>
+      build.resolve('preact/compat', { kind: args.kind, resolveDir: args.resolveDir }))  // v1.5+
+    build.onResolve({ filter: /^virtual:/ }, (args) => ({ path: args.path, namespace: 'virtual', pluginData: { from: args.importer } }))
+    build.onLoad({ filter: /.*/, namespace: 'virtual' }, (args) => ({
+      contents: `export default ${JSON.stringify(args.pluginData)}`,
+      loader: 'js',
+      resolveDir: process.cwd(),        // relative imports inside the virtual module resolve here
+    }))
+    build.onDispose(() => { /* cleanup after the build (v1.5+) */ })
   },
 }
+```
+
+- `onResolve`'s `namespace` matches the **importer's** namespace, as in esbuild (v1.5+): with
+  `namespace: 'file'` it no longer sees imports from virtual modules, and `args.namespace` is not
+  always `'file'`. Omit `namespace` to run for every module.
+- `args.with` holds the import attributes; `args.kind` is `'url-token'` for CSS `url()`.
+- Returned `errors` fail the build; `warnings` go to the log. A failing async `setup()` or
+  `onStart()` rejects `Bun.build()`.
+- Macros run on their own thread, load once per process (edits need a restart), and never see
+  program globals, plugins, `define`, or changes to `process.env`: pass inputs as arguments. A
+  macro returning an `Error` fails the build.
+
+```typescript
+import { feature } from 'bun:bundle'
+if (feature('SUPER_SECRET')) { /* removed unless --feature=SUPER_SECRET; bun build, run and test */ }
 ```
