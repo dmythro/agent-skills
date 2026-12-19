@@ -1,235 +1,121 @@
 # Utilities Reference
 
-> Full API: `node_modules/bun-types/docs/runtime/utils.mdx`, `runtime/semver.mdx`.
+> Full API: `node_modules/bun-types/docs/runtime/utils.mdx`, `runtime/semver.mdx`,
+> `runtime/diff.mdx`, `runtime/module-graph.mdx`.
 
-## Bun.which()
+## Quick Reference
 
-Find the path to an executable in PATH.
-
-```typescript
-Bun.which(command: string): string | null
-Bun.which(command: string, options: { PATH?: string; cwd?: string }): string | null
-```
-
-```typescript
-Bun.which('node')         // '/usr/local/bin/node'
-Bun.which('nonexistent')  // null
-
-// Custom PATH
-Bun.which('tool', { PATH: '/custom/bin:/usr/bin' })
-
-// Search relative to cwd too
-Bun.which('./local-tool', { cwd: '/project' })
-```
-
-## Bun.inspect()
-
-Format a value as a human-readable string (like `console.log` but returns a string).
-
-```typescript
-Bun.inspect(value: any): string
-Bun.inspect(value: any, options?: InspectOptions): string
-```
-
-```typescript
-interface InspectOptions {
-  depth?: number              // Max nesting depth (default: 2)
-  colors?: boolean            // ANSI colors (default: false)
-  sorted?: boolean            // Sort object keys
-  compact?: boolean           // Compact output
-}
-```
-
-```typescript
-Bun.inspect({ a: 1, b: [2, 3] })
-// '{ a: 1, b: [ 2, 3 ] }'
-
-Bun.inspect(obj, { depth: 10, colors: true })
-```
-
-## Bun.resolveSync()
-
-Resolve a module specifier to an absolute file path using Bun's module resolution.
-
-```typescript
-Bun.resolveSync(specifier: string, parent: string): string
-```
-
-```typescript
-Bun.resolveSync('./utils', '/project/src')
-// '/project/src/utils.ts'
-
-Bun.resolveSync('react', '/project/src')
-// '/project/node_modules/react/index.js'
-
-// Throws if module not found
-try {
-  Bun.resolveSync('nonexistent-pkg', import.meta.dir)
-} catch (e) {
-  // ResolveMessage: Module not found
-}
-```
+| API | Returns / behavior |
+|---|---|
+| `Bun.which(cmd, { PATH?, cwd? })` | Absolute path or `null`; replaces the `which` package |
+| `Bun.sleep(ms \| Date)` | `Promise<void>`; a `Date` sleeps until that time; `Bun.sleep(0)` yields |
+| `Bun.nanoseconds()` | Nanoseconds since the process started |
+| `Bun.randomUUIDv7()` | Time-ordered UUID -- prefer it to v4 for primary keys |
+| `Bun.peek(p)`, `Bun.peek.status(p)` | A settled promise's value synchronously (the promise itself if pending); `'fulfilled' \| 'rejected' \| 'pending'` |
+| `Bun.stringWidth(s, { countAnsiEscapeCodes? })` | Terminal columns: CJK and emoji count 2, ANSI escapes 0 |
+| `Bun.wrapAnsi(s, cols)`, `Bun.sliceAnsi(s, a, b)` | ANSI- and grapheme-aware; replace `wrap-ansi`, `slice-ansi` |
+| `Bun.resolveSync(spec, parentDir)` | Absolute path by Bun's resolver; throws when not found |
+| `Bun.semver.satisfies(v, range)`, `.order(a, b)` | `boolean`; `-1 \| 0 \| 1`, usable as `versions.sort(Bun.semver.order)`; prereleases fail `*` |
+| `Bun.inspect(v, { depth?, colors?, sorted?, compact? })` | `console.log` formatting as a string, multi-line by default; skips non-enumerable properties (v1.5+) |
+| `Bun.env` | `process.env`, typed |
+| `Bun.argv` | `process.argv`: `[bun, script, ...args]` |
+| `Bun.main` | Absolute path of the entry point; `import.meta.main` is `true` in that file |
+| `import.meta.dir` / `.file` / `.path` | Directory, basename, absolute path; `dirname` / `filename` are the Node.js aliases |
+| `import.meta.resolve(spec)` | Resolved URL string |
 
 ## Bun.deepEquals()
 
-Structural deep equality comparison.
-
 ```typescript
-Bun.deepEquals(a: any, b: any): boolean
-Bun.deepEquals(a: any, b: any, strict: boolean): boolean
-```
-
-```typescript
-Bun.deepEquals({ a: 1 }, { a: 1 })          // true
-Bun.deepEquals([1, 2], [1, 2])               // true
-Bun.deepEquals(new Map([['a', 1]]), new Map([['a', 1]]))  // true
-
-// Strict mode also compares undefined properties, sparse arrays and class instances:
 Bun.deepEquals({ a: 1, b: undefined }, { a: 1 })        // true
-Bun.deepEquals({ a: 1, b: undefined }, { a: 1 }, true)  // false (strict)
-Bun.deepEquals(0, -0)                                   // false, in either mode
+Bun.deepEquals({ a: 1, b: undefined }, { a: 1 }, true)  // false: strict also compares undefined properties, holes, classes
+Bun.deepEquals(0, -0)                                   // false in either mode
+Bun.deepEquals({ f: () => 1 }, { f: () => 1 })          // false: two functions are equal only if identical (v1.5+)
 ```
 
-## Bun.sleep()
-
-Async sleep.
-
-```typescript
-Bun.sleep(ms: number | Date): Promise<void>   // a Date sleeps until that time
-```
-
-```typescript
-await Bun.sleep(1000)    // Sleep 1 second
-await Bun.sleep(0)       // Yield to event loop
-```
-
-## Bun.nanoseconds()
-
-High-resolution timer.
-
-```typescript
-Bun.nanoseconds(): number   // Nanoseconds since Bun process started
-```
-
-```typescript
-const start = Bun.nanoseconds()
-// ... operation ...
-const elapsed = Bun.nanoseconds() - start
-console.log(`Took ${elapsed / 1e6}ms`)
-```
-
-## Bun.randomUUIDv7()
-
-Generate a time-ordered UUID v7 (sortable by creation time).
-
-```typescript
-Bun.randomUUIDv7(): string
-```
-
-```typescript
-Bun.randomUUIDv7()  // '0192e4a2-7b3c-7def-8a12-3456789abcde'
-```
-
-Prefer v7 over v4 for database primary keys (monotonically increasing, better index performance).
-
-## Bun.stringWidth()
-
-Calculate the display width of a string in terminal columns. Handles CJK double-width characters, emoji, ANSI escapes, etc.
-
-```typescript
-Bun.stringWidth(str: string): number
-Bun.stringWidth(str: string, options?: { countAnsiEscapeCodes?: boolean }): number
-```
-
-```typescript
-Bun.stringWidth('hello')        // 5
-Bun.stringWidth('你好')         // 4 (CJK chars are double-width)
-Bun.stringWidth('🎉')           // 2 (emoji is double-width)
-Bun.stringWidth('\x1b[31mred\x1b[0m')  // 3 (ANSI escapes not counted)
-Bun.stringWidth('\x1b[31mred\x1b[0m', { countAnsiEscapeCodes: true })  // 11
-```
-
-## Bun.peek()
-
-Synchronously read a promise's value if already resolved, without awaiting.
-
-```typescript
-Bun.peek(promise: Promise<T>): T | Promise<T>
-Bun.peek.status(promise: Promise<T>): 'fulfilled' | 'rejected' | 'pending'
-```
-
-```typescript
-const p = Promise.resolve(42)
-Bun.peek(p)           // 42 (synchronous!)
-
-const pending = new Promise(() => {})
-Bun.peek(pending)     // Returns the promise itself (still pending)
-
-Bun.peek.status(p)        // 'fulfilled'
-Bun.peek.status(pending)  // 'pending'
-```
+1.5 also compares the key material of `KeyObject` and `CryptoKey`. The same rules apply to
+`toEqual()` and `node:assert`.
 
 ## Bun.color()
 
-Parse and convert CSS colors between formats.
+`Bun.color(input, format)`, where `format` is one of `css`, `ansi`, `ansi-16`, `ansi-256`,
+`ansi-16m`, `number`, `rgb`, `rgba`, `hsl`, `lab`, `hex`, `HEX`, `{rgb}`, `{rgba}`, `[rgb]`, `[rgba]`.
 
 ```typescript
-Bun.color(input: string, outputFormat: 'css' | 'ansi' | 'ansi-16' | 'ansi-256' | 'ansi-16m' | 'number' | 'rgb' | 'rgba' | '{rgba}' | '[rgba]' | 'hex' | 'HEX'): string | number | [number, number, number, number] | null
+Bun.color('hsl(0, 100%, 50%)', 'hex')     // '#ff0000'
+Bun.color('#ff0000', '[rgba]')            // [255, 0, 0, 255]
+Bun.color('invalid', 'css')               // null
+Bun.color('currentColor', 'hex')          // null: also system colors and light-dark() (v1.5+)
 ```
 
+## Bun.diff (v1.5+)
+
+Text and array diffs with the npm `diff` package's result shape; replaces `diff` / `jsdiff`.
+
 ```typescript
-Bun.color('red', 'css')           // 'rgb(255, 0, 0)'
-Bun.color('#ff0000', 'number')    // 16711680 (0xFF0000)
-Bun.color('#ff0000', 'ansi')      // ANSI escape code
-Bun.color('hsl(0, 100%, 50%)', 'number')  // 0xff0000
-Bun.color('rgb(255,0,0)', 'hex')  // '#ff0000'
-Bun.color('hsl(0, 100%, 50%)', '[rgba]')  // [255, 0, 0, 255]
-Bun.color('invalid', 'css')       // null
+import { diff } from 'bun'
+
+diff.lines(oldText, newText, { ignoreWhitespace: true })   // options optional
+// [{ value: 'a\n', added: false, removed: false, count: 1 }, { value: 'b\n', removed: true, ... }, ...]
+diff.words(a, b); diff.chars(a, b); diff.arrays([1, 2, 3], [1, 3, 4])
+diff.hunks(oldText, newText, { context: 1 })   // [{ oldStart, oldLines, newStart, newLines, lines: [' c', '-d', '+X'] }]
+
+const patch = diff.createPatch(oldText, newText, { oldFileName: 'a/f.ts', newFileName: 'b/f.ts', context: 3 })
+diff.parsePatch(patch)        // [{ oldFileName, newFileName, oldHeader, newHeader, hunks }]
+diff.applyPatch(oldText, patch)
 ```
 
-## Bun.semver
+- **`createPatch` is `(oldText, newText, options)`**, not npm `diff`'s
+  `(fileName, old, new, oldHeader, newHeader, options)` -- a port that keeps the npm call throws
+  `ERR_INVALID_ARG_TYPE` `options must be an object`. Without file names the patch has no
+  `---` / `+++` lines; `oldHeader` / `newHeader` need a file name.
+- `applyPatch` tolerates moved lines, mixed line endings, and Markdown-fenced patches; when a
+  hunk does not apply it throws `ERR_PATCH_DOES_NOT_APPLY` with the reason
+  (`Hunk 1 does not apply: expected "a" at line 1, found "zzz"`).
+- A non-string to the text functions, or a non-array (typed arrays too) to `arrays()`, throws
+  `ERR_INVALID_ARG_TYPE`.
 
-Built-in semver operations -- replaces the `semver` npm package.
+## Promise.allKeyed() (v1.5+)
+
+`Promise.all` over an object, by name (TC39 Stage 3):
 
 ```typescript
-// Check if a version satisfies a range
-Bun.semver.satisfies('1.2.3', '^1.0.0')     // true
-Bun.semver.satisfies('2.0.0', '>=1.0 <2.0') // false
-Bun.semver.satisfies('1.0.0-beta', '*')      // false (pre-release excluded by default)
-
-// Sort versions (returns -1, 0, or 1)
-Bun.semver.order('1.0.0', '2.0.0')          // -1 (a < b)
-Bun.semver.order('2.0.0', '1.0.0')          // 1  (a > b)
-Bun.semver.order('1.0.0', '1.0.0')          // 0  (equal)
-
-// Sort an array of versions
-const versions = ['3.0.0', '1.2.0', '2.1.0']
-versions.sort(Bun.semver.order)              // ['1.2.0', '2.1.0', '3.0.0']
+const { user, posts } = await Promise.allKeyed({ user: getUser(id), posts: getPosts(id) })
+const results = await Promise.allSettledKeyed({ a: p1, b: p2 })   // { a: { status, value | reason }, ... }
 ```
 
-## Explicit Resource Management (using / await using)
+The result has a `null` prototype. `allKeyed` rejects with the first rejection, like `Promise.all`.
 
-Bun natively supports the TC39 `using` and `await using` declarations (v1.3.12+; emitted without transpilation when targeting Bun as of v1.3.14). A value with `Symbol.dispose` or `Symbol.asyncDispose` is released automatically at scope exit.
+## import.meta.glob (v1.5+)
+
+Vite's glob import, in `bun run`, `bun test`, `bun build`, and the dev server. The pattern must
+be a literal.
 
 ```typescript
-{
-  using job = Bun.cron('0 * * * *', hourly)   // job.stop() runs at scope exit
-}
+const pages = import.meta.glob('./pages/*.ts')                     // { './pages/a.ts': () => import(...) }
+const mods = import.meta.glob('./pages/*.ts', { eager: true })     // modules
+const titles = import.meta.glob('./pages/*.ts', { eager: true, import: 'title' })   // one export each
+```
 
+`?inline`, `?url`, and `?worker` import suffixes work at runtime as in Vite.
+
+## Explicit Resource Management
+
+`using` / `await using` release a value with `Symbol.dispose` / `Symbol.asyncDispose` at scope
+exit -- `Bun.cron()` jobs, `Bun.WebView`, and `Bun.ModuleGraph` are disposable:
+
+```typescript
 {
   await using view = new Bun.WebView()         // view.close() runs at scope exit
   await view.navigate('https://bun.sh')
 }
 ```
 
-`Bun.cron()` jobs and `Bun.WebView` are common examples of disposable Bun resources.
-
-## Bun.ModuleGraph (v1.4.3+, experimental)
+## Bun.ModuleGraph (experimental)
 
 Runs many instances of one app in a single process -- per-tenant module state without a Worker
 per tenant. Each graph evaluates the modules it imports afresh (top-level state, its own
 `require.cache` and `import.meta`) while sharing parsed code and bytecode with the host and
-other graphs; ES modules share JIT code too.
+other graphs.
 
 ```typescript
 const graph = new Bun.ModuleGraph({
@@ -256,82 +142,8 @@ graph.dispose()                                      // or: using graph = new Bu
   `node:fs` descriptors and `node:quic` endpoints survive `dispose()`. Use it to separate
   instances of code you trust.
 
-> **Reference**: `node_modules/bun-types/docs/runtime/module-graph.mdx`
+## JavaScriptCore Options
 
-## Bun.wrapAnsi() / Bun.sliceAnsi() (v1.3+)
-
-ANSI-aware string manipulation for terminal output.
-
-```typescript
-const coloredText = "\x1b[31mHello, World!\x1b[0m"
-
-// Wrap text with ANSI codes to a column width
-Bun.wrapAnsi(coloredText, 80)          // 33-88x faster than wrap-ansi npm
-
-// Slice a string while preserving ANSI escape codes
-Bun.sliceAnsi(coloredText, 0, 5)       // Grapheme/ANSI-aware slicing
-```
-
-## Bun.env
-
-Typed environment variable access (alias for `process.env`).
-
-```typescript
-Bun.env.NODE_ENV       // string | undefined
-Bun.env.DATABASE_URL   // string | undefined
-Bun.env.PORT           // string | undefined
-
-// Set
-Bun.env.MY_VAR = 'value'
-
-// Delete
-delete Bun.env.MY_VAR
-```
-
-## Bun.argv
-
-Command-line arguments.
-
-```typescript
-Bun.argv: string[]   // same as process.argv
-// [0] = path to bun executable
-// [1] = path to script
-// [2+] = user arguments
-```
-
-```typescript
-// script.ts called as: bun script.ts --flag value
-Bun.argv[0]  // '/usr/local/bin/bun'
-Bun.argv[1]  // '/path/to/script.ts'
-Bun.argv[2]  // '--flag'
-Bun.argv[3]  // 'value'
-```
-
-## Bun.main
-
-The absolute path to the entry point script.
-
-```typescript
-Bun.main: string  // '/path/to/entry.ts'
-```
-
-Useful for determining if a file is the entry point:
-```typescript
-if (import.meta.path === Bun.main) {
-  // This file is the entry point
-  main()
-}
-```
-
-## import.meta Properties
-
-```typescript
-import.meta.dir       // Directory of current file (no trailing slash)
-import.meta.file      // Filename (basename) of current file
-import.meta.path      // Full absolute path of current file
-import.meta.dirname   // Same as import.meta.dir (Node.js compat)
-import.meta.filename  // Same as import.meta.path (Node.js compat)
-import.meta.url       // file:// URL of current file
-import.meta.main      // boolean: true if this is the entry point
-import.meta.resolve(specifier)  // Resolve module specifier to URL string
-```
+`BUN_JSC_*` variables set engine options for debugging only. 1.5 renamed
+`BUN_JSC_useSharedArrayBuffer` to `BUN_JSC_alwaysUseSharedArrayBuffer`; with the old name set,
+Bun exits 1 at startup (`invalid JSC environment variable`).

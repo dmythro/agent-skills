@@ -3,7 +3,6 @@
 > `bun install --help` is authoritative for flags. Concepts:
 > `node_modules/bun-types/docs/pm/` (`workspaces.mdx`, `catalogs.mdx`, `filter.mdx`,
 > `overrides.mdx`, `package-extensions.mdx`, `isolated-installs.mdx`, `global-store.mdx`).
-> 1.4 changes: `migration-1.4.md`.
 
 ## Workspace Commands
 
@@ -18,8 +17,10 @@ bun run --filter 'web...' build     # web and everything it depends on
 bun run --filter '...web' build     # everything that depends on web
 ```
 
-`add`/`remove --filter '*'` no longer includes the root workspace (v1.4+). Per-command
-`--filter` flags on `add`, `remove`, `update`, and `outdated`: `package-management.md`.
+`add` / `remove --filter '*'` does not include the root workspace. Per-command `--filter` flags
+on `add`, `remove`, `update` and `outdated`: `package-management.md`. Negated entries in
+`workspaces` (`"!packages/legacy"`) exclude directories; extglob and `{1..3}` ranges work there
+and in `--filter`, so match a literal parenthesis with `[(]`.
 
 ### Workspace Protocol in package.json
 
@@ -78,8 +79,9 @@ package) but breaks in production.
 | `1` | no | `hoisted` |
 | `0` | either | `hoisted` |
 
-Lockfiles created before v1.3.2 are treated as `configVersion = 0`, so upgrading Bun never
-changes an existing project's `node_modules` layout. Migrating from pnpm yields
+Lockfiles created before Bun 1.3.2 are treated as `configVersion = 0`, so upgrading Bun never
+changes an existing project's `node_modules` layout, and a project that has `node_modules/.bun`
+keeps the isolated linker until you choose another. Migrating from pnpm yields
 `configVersion = 1`; from npm or yarn, `0`. Override with `--linker` or `[install] linker`.
 
 ```bash
@@ -90,7 +92,7 @@ bun add --filter 'my-package' missing-dep   # fix an undeclared import
 
 ```toml
 [install]
-linker = "isolated"        # or "hoisted"; must be quoted -- bunfig.toml is strict TOML in 1.4
+linker = "isolated"        # or "hoisted"; quoted -- bunfig.toml is strict TOML
 ```
 
 There is **no `hoistAll` setting.** Control hoisting with these keys, readable from both
@@ -101,9 +103,9 @@ There is **no `hoistAll` setting.** Control hoisting with these keys, readable f
 | `linker` | `"isolated"` or `"hoisted"` |
 | `publicHoistPattern` | Globs hoisted to the **root** `node_modules` so every workspace resolves them (`["@types*", "*eslint*"]`). Like pnpm's `public-hoist-pattern`. Default `[]` |
 | `hoistPattern` | Globs hoisted into the virtual store's fallback `node_modules/.bun/node_modules`. Default is everything (`["*"]`) |
-| `hoist` | `false` skips creating that fallback directory entirely, so an undeclared `require()` fails with `MODULE_NOT_FOUND` instead of resolving through it (v1.4+). Takes precedence over `hoistPattern` |
+| `hoist` | `false` skips creating that fallback directory entirely, so an undeclared `require()` fails with `MODULE_NOT_FOUND` instead of resolving through it. Takes precedence over `hoistPattern` |
 
-## Global Virtual Store (v1.3.14+, faster in 1.4)
+## Global Virtual Store
 
 Package files are extracted once into `~/.bun/install/cache/links/` and symlinked into each
 project, instead of being copied per project. Warm installs run roughly 7x faster and
@@ -150,7 +152,7 @@ share of the tree local regardless.
 
 > **Reference**: `node_modules/bun-types/docs/pm/global-store.mdx` and `pm/isolated-installs.mdx`
 
-## Self-Contained Workspaces (v1.4.1+, hoisted linker)
+## Self-Contained Workspaces (Hoisted Linker)
 
 Under the hoisted linker, shared dependencies live in the root `node_modules`. Tools that
 walk, prune, and repackage one workspace's `node_modules` (Electron packagers, serverless
@@ -180,7 +182,7 @@ included -- and it has no effect under the isolated linker.
 ## Dependency Overrides
 
 npm's nested form, yarn's `a/b`, and pnpm's `a>b` all work, and an override can be scoped to a
-version range (v1.4+). Lockfiles using nested or version-scoped overrides are written as
+version range. Lockfiles using nested or version-scoped overrides are written as
 `lockfileVersion: 3`, which **Bun 1.3 cannot read** (`install-and-lockfile.md`, Lockfile).
 
 ```json
@@ -194,7 +196,7 @@ version range (v1.4+). Lockfiles using nested or version-scoped overrides are wr
 
 > **Reference**: `node_modules/bun-types/docs/pm/overrides.mdx`
 
-## Package Extensions (v1.4.4+)
+## Package Extensions
 
 Some packages import a dependency they never declare, which fails under the isolated linker.
 `packageExtensions` in the root `package.json` adds the missing entry instead of patching or
@@ -211,7 +213,6 @@ migrates a `pnpm-lock.yaml` or `yarn.lock`:
 ```
 
 The key is a package name with an optional version range; the extension is recorded in `bun.lock`,
-and the extended package lists the added dependency there as if it had declared it. Bun 1.4.3
-ignores the field.
+and the extended package lists the added dependency there as if it had declared it.
 
 > **Reference**: `node_modules/bun-types/docs/pm/package-extensions.mdx`

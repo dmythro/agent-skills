@@ -5,133 +5,82 @@
 
 ## Bun.Archive
 
-Create and extract tarballs with optional gzip compression.
+Tar, tar.gz, and zip (v1.5+) in memory or on disk. Replaces `tar`, `archiver`, `adm-zip`, `jszip`.
 
 ```typescript
-// Create an archive from an object mapping filenames to content
-const archive = new Bun.Archive({
-  "hello.txt": "Hello, World!",
-  "data.json": JSON.stringify({ key: "value" }),
-})
+const files = { 'hello.txt': 'Hello', 'data/x.json': JSON.stringify({ a: 1 }) }
 
-// Write uncompressed tar
-await Bun.write("archive.tar", archive)
-
-// Create with gzip compression -- write the bytes, not the Archive (see below)
-const compressed = new Bun.Archive(
-  { "hello.txt": "Hello, World!" },
-  { compress: "gzip" }
-)
-await Bun.write("archive.tar.gz", await compressed.bytes())
-
-// Gzip with custom compression level (1-12, default 6)
-const maxCompressed = new Bun.Archive(
-  { "hello.txt": "Hello, World!" },
-  { compress: "gzip", level: 12 }
-)
+await Bun.write('out.tar', new Bun.Archive(files))
+await Bun.write('out.tar.gz', new Bun.Archive(files, { compress: 'gzip', level: 9 }))
+await Bun.write('out.zip', new Bun.Archive(files, { format: 'zip' }))   // v1.5+
+await Bun.Archive.write('out.zip', files)                       // a .zip path writes zip (v1.5+)
+await Bun.Archive.write('out.tar.gz', files, { compress: 'gzip' }) // any other path writes tar; the extension never gzips
+await Bun.Archive.write('out.jar', files, { format: 'zip' })     // an explicit format overrides the extension
 ```
 
-File contents may be `string`, `Blob` (including `Bun.file()`), `ArrayBufferView`, or `ArrayBuffer`.
+| Option | Values |
+|---|---|
+| `format` (v1.5+) | `'tar'` (default), `'zip'` |
+| `compress` | tar: `'gzip'` (default none); zip: `'deflate'` (default), `'store'`, `'zstd'` |
+| `level` | gzip and zip `'deflate'`: 1-12, default 6; zip `'zstd'`: 1-22, default 3 |
+| `password` (v1.5+) | Reading a zip only; on create it throws. Errors: `ERR_ZIP_MISSING_PASSWORD`, `ERR_ZIP_INVALID_PASSWORD` |
+| `encoding` (v1.5+) | Reading a zip only: WHATWG label for non-UTF-8 entry names (`'cp437'`) |
 
-### Compression Gotcha
+Contents may be `string`, `Blob` (including `Bun.file()`), `ArrayBufferView`, or `ArrayBuffer`;
+a key ending in `/` with contents throws (v1.5+).
 
-**`Bun.write(path, archive)` ignores the constructor's `compress` option** and writes a plain
-tar, even when the filename ends in `.tar.gz`. Verified on v1.4.0 through v1.4.4: the output carries a POSIX
-tar header, not the gzip magic bytes. Bun's own docs show this form as compressing -- it does
-not (tracked upstream: oven-sh/bun#30234). `.bytes()` and `.blob()` do honor `compress`:
-
-```typescript
-await Bun.write("out.tar.gz", compressed)                 // WRONG -- uncompressed tar despite compress: "gzip"
-await Bun.write("out.tar.gz", await compressed.bytes())   // correct -- real gzip
-```
+**On 1.4.x, `Bun.write(path, archive)` ignores `compress`** and writes a plain tar -- write
+`await archive.bytes()` there; `Archive.write('x.zip', ...)` also wrote a tar. 1.5 honors both.
 
 ### Reading Archives
 
-An `Archive` is **not iterable** -- `for (const [name, content] of archive)` throws
-`TypeError: {} is not iterable`. Use `files()` or `extract()`.
+An `Archive` is **not iterable** (`TypeError: {} is not iterable`): use `files()` or `extract()`.
 
 ```typescript
-// Read from file (auto-detects gzip)
-const tarball = await Bun.file("archive.tar.gz").bytes()
-const archive = new Bun.Archive(tarball)
-
-// Read contents into memory -- Map<string, File>
-const files = await archive.files()
-for (const [path, file] of files) {
-  console.log(path, file.size, await file.text())
-}
-
-// Filter with globs (negative patterns supported)
-const tsFiles = await archive.files(["**/*.ts", "!**/*.test.ts"])
-
-// Extract straight to disk -- returns the number of entries
-const count = await archive.extract("./output")
-await archive.extract("./output", { glob: ["src/**", "!node_modules/**"] })
+const archive = new Bun.Archive(Bun.file('in.zip'))            // Blob or bytes; tar, gzip, zip detected
+const files = await archive.files()                             // Map<string, File>, in memory
+const ts = await archive.files(['**/*.ts', '!**/*.test.ts'])
+const count = await archive.extract('./out')                    // number of entries written
+await archive.extract('./out', { glob: ['src/**'], mtime: false })
+const secret = new Bun.Archive(Bun.file('secret.zip'), { password: 'pw' })
 ```
 
-`extract()` creates the target directory, drops a leading `/` and resolves `..` without climbing
-out (`/a` and `../a` land as `output/a`), and skips a symlink entry whose target is absolute or
-climbs out -- still counted, unless a `glob` was passed. It is no containment boundary: it writes
-through a symlink already in the destination, so extract an untrusted archive into a fresh
-directory (verified on 1.4.5). Windows always skips symlinks. `files()` loads contents into memory, returns regular files only, and keys them by the
-raw entry names, `/` and `..` included -- sanitize a name before writing it to disk yourself, and
-prefer `extract()` for large archives. As of v1.4.4, `extract(dir, { glob })` and `files()`
-reject a truncated or corrupted archive, like `extract(dir)`; 1.4.3 resolved with the entries
-read so far (release notes).
+- `extract()` creates the target, keeps each entry's permissions and modification time (v1.5+;
+  1.4 stamped the current time -- `{ mtime: false }` restores that), drops a leading `/`, and
+  resolves `..` without climbing out (`../a` lands as `out/a`).
+- Symlink entries whose target is absolute or climbs out are skipped and not counted (v1.5+).
+  A symlink already in the destination that is absolute or leads outside makes `extract()`
+  reject with `EXDEV`; 1.4 wrote through it. A relative symlink inside the destination is
+  followed. Windows skips every symlink entry and does not check junctions or symlinks already
+  in the destination: extract only into a directory you created.
+- `files()` returns regular files only, keyed by the raw entry names, `/` and `..` included --
+  sanitize a name before writing it yourself, and prefer `extract()` for large archives.
+- `files()` and `extract()` reject a truncated or corrupted archive.
 
 ## Compression
 
-### Gzip
-
 ```typescript
-Bun.gzipSync(data: Uint8Array | string | ArrayBuffer, options?: { level?: number; memLevel?: number; windowBits?: number; strategy?: number }): Uint8Array
-Bun.gunzipSync(data: Uint8Array | ArrayBuffer): Uint8Array
+Bun.gzipSync(data, { level?, memLevel?, windowBits?, strategy? }): Uint8Array   // level -1-9, memLevel 1-9, strategy 0-4
+Bun.gunzipSync(data): Uint8Array        // decodes every member of a concatenated gzip (v1.5+; 1.4 stopped after the first)
+Bun.deflateSync(data, { level?, memLevel?, windowBits?, strategy? }): Uint8Array
+Bun.inflateSync(data): Uint8Array
+Bun.zstdCompressSync(data, { level? }): Uint8Array   // level 1-22, default 3
+Bun.zstdDecompressSync(data, knownSize?): Uint8Array
 ```
 
-```typescript
-const compressed = Bun.gzipSync('hello world')
-const original = Bun.gunzipSync(compressed)
-new TextDecoder().decode(original)  // 'hello world'
+`data` is a `string`, `ArrayBuffer`, or view. Out-of-range options throw: `memLevel` and
+`strategy` a `RangeError` (`ERR_OUT_OF_RANGE`), a gzip `level` `Zlib error: Invalid argument`,
+a zstd `level` `ERR_INVALID_ARG_TYPE`.
 
-// Max compression
-Bun.gzipSync(data, { level: 9, memLevel: 9 })
-```
+**1.5 compresses to different bytes** than 1.4 (new gzip, deflate, Brotli, and zstd encoders,
+up to 30x faster): output decompresses the same, but hashes or snapshots of compressed bytes
+change, including the `bun pm pack` shasum.
 
-`memLevel` (1-9) and `strategy` (0-4) take effect for `gzipSync()` and `deflateSync()` as of
-v1.4.4, and a value out of range throws `RangeError` (`ERR_OUT_OF_RANGE`); 1.4.3 ignored both
-options and compressed with the defaults.
+### CompressionStream Levels
 
-### Deflate
-
-```typescript
-Bun.deflateSync(data: Uint8Array | string | ArrayBuffer, options?: { level?: number; memLevel?: number; windowBits?: number; strategy?: number }): Uint8Array
-Bun.inflateSync(data: Uint8Array | ArrayBuffer): Uint8Array
-```
-
-### Zstandard (zstd)
-
-```typescript
-Bun.zstdCompressSync(data: Uint8Array | string | ArrayBuffer, options?: { level?: number }): Uint8Array
-Bun.zstdDecompressSync(data: Uint8Array | ArrayBuffer, knownSize?: number): Uint8Array
-```
-
-```typescript
-// Fast compression (level 1)
-Bun.zstdCompressSync(data, { level: 1 })
-
-// Better compression (level 19)
-Bun.zstdCompressSync(data, { level: 19 })
-
-// Default level: 3
-Bun.zstdCompressSync(data)
-```
-
-### CompressionStream Levels (v1.4.3+)
-
-`CompressionStream` takes a second options argument: `level` picks the compression level and
-`highWaterMark` (Bun extension, default 64 KiB) bounds output per step. Omitting `level` keeps
-each format's default -- zlib's default, brotli quality 11 (very slow for large dynamic
-responses), zstd 3.
+`new CompressionStream(format, { level, highWaterMark })`: `highWaterMark` (Bun extension,
+default 64 KiB) bounds output per step. Without `level`, each format's default applies -- for
+`brotli` that is quality 11, too slow for large dynamic responses.
 
 | Format | `level` range |
 |---|---|
@@ -144,8 +93,5 @@ responses), zstd 3.
 const body = Bun.file('big.json').stream().pipeThrough(new CompressionStream('brotli', { level: 4 }))
 return new Response(body, { headers: { 'Content-Encoding': 'br' } })
 
-new CompressionStream('gzip', { level: 10 })   // RangeError: The compression level must be an integer between 0 and 9 for gzip
+new CompressionStream('gzip', { level: 10 })   // RangeError: ... between 0 and 9 for gzip
 ```
-
-Bun 1.4.2 accepts `level` and silently ignores it: output size is identical at every level.
-

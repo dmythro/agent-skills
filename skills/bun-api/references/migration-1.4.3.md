@@ -44,8 +44,8 @@ runtime against 1.4.2 except items marked (release notes).
 - `fetch("file://host/path")` rejects with `ERR_INVALID_FILE_URL_HOST` unless the host is empty
   or `localhost`; it read the local path.
 - A `Content-Length` header that disagrees with a `ReadableStream` body rejects with
-  `ERR_HTTP_CONTENT_LENGTH_MISMATCH` (an `Error`, not a `TypeError`) before sending; it failed
-  with `ECONNRESET`.
+  `ERR_HTTP_CONTENT_LENGTH_MISMATCH` (an `Error`, not a `TypeError`); it failed with
+  `ECONNRESET`. The headers and the chunks that fit go out first (`networking.md`).
 - A `res.body` stream taken before `await res.text()` (or `json()`, `blob()`, ...) is locked
   afterwards, as in undici and browsers, so `getReader()` on it throws.
 - `delete process.env.HTTPS_PROXY`, or reassigning a deleted proxy variable, applies to the next

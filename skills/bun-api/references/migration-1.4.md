@@ -8,6 +8,26 @@ the `bun-cli` skill's `references/migration-1.4.md` (1.4.3 and 1.4.4 in their ow
 
 Check `bun --version` before applying any of this. On 1.3.x the pre-1.4 behavior still holds.
 
+## Version Guide: 1.4.x
+
+Files per release: 1.3 to 1.4.0 below; 1.4.1 and 1.4.2 `migration-1.4.1-1.4.2.md`; 1.4.3
+`migration-1.4.3.md`; 1.4.4 `migration-1.4.4.md`; 1.4.5 `migration-1.4.5.md`; the APIs each
+release added, with doc pages: `new-in-1.4.md`. Moving on to 1.5: `migration-1.5.md`.
+
+| Release | Adds | Changes under existing code | Upgrade to it when |
+|---|---|---|---|
+| **1.4.0** (2026-08-20) | `Bun.XML`, `TOML.stringify()`, `Bun.secrets`, `spawn({ cgroup })`, `{ dir }` routes, `textStream()`, `fetch({ compress })`, ML-DSA / ML-KEM, native web streams with backpressure | `Bun.cron` reads local time, duplicate headers join with `", "`, `Temporal` is on, Node 26 target (`NODE_MODULE_VERSION` 147), `rejectUnauthorized: true` for `Bun.connect` / `Bun.listen`, MySQL dates decode as UTC, `fetch` network errors are `TypeError` | You want the 1.4 APIs -- audit cron schedules, self-signed dev servers, and MySQL date offsets first |
+| **1.4.1** (2026-09-04) | `Bun.serve({ http2 })`, streaming `Bun.write(path, response)`, client `WebSocket#pause()`, `crypto.argon2Sync()`, Unix-socket keep-alive | `fetch()` verifies TLS against the URL host, not a `Host` header; `localhost` resolves without the system resolver | Never as a target: `AsyncLocalStorage` values leak and a worker's `'online'` fires after its first message -- use 1.4.2 or later |
+| **1.4.2** (2026-09-05) | Nothing (bugfix release) | `.json()` rejects with the `JSON.parse` message; CMYK / YCCK JPEGs decode | You are on 1.4.1 |
+| **1.4.3** (2026-10-10) | `Bun.FetchSession`, `Bun.ModuleGraph`, `CompressionStream` levels, `If-Range`, `fetch({ proxy: false })` | A per-request `checkServerIdentity` costs a connection per request, an unawaited rejected `fetch()` exits 1, `ALL_PROXY` and wider `NO_PROXY` syntax apply, the code-generation flag is enforced, `sql.begin()` rejects rolled-back transactions | You need per-client TLS or proxy settings, or hit 1.4.1-era bugs (`promisify(setTimeout)`, keep-alive `ECONNRESET`s) |
+| **1.4.4** (2026-10-22) | `bun:sqlite` functions and update hooks, `SQL.camel` transforms, `sql.json()`, working `query.cancel()`, PostgreSQL `COPY` streams, server `ws.pause()`, `error(error, ws)`, extglob in `Bun.Glob`, `createWebSocketStream()` | WebSocket close codes (`1005`, `1006`, `1001`) and `ws` events, glob meaning of `*(...)` / `{1..3}`, mTLS needs `requestCert`, multi-statement SQLite errors throw, `Bun.hash()` without data throws | You use `bun:sqlite`, `Bun.SQL`, `ws`, or WebSocket servers -- and leave 1.4.3 if you stream JSONL |
+| **1.4.5** (2026-11-19) | Nothing (security release: lsquic, c-ares, SQLite 3.54.1, llhttp, BoringSSL) | A custom TLS root must permit the chain (`INVALID_PURPOSE`, `PATH_LENGTH_EXCEEDED`), an expired leaf of an unknown issuer reports `CERT_HAS_EXPIRED`, SQLite refuses `ALTER TABLE` on `rowid` / `oid` / `_rowid_` columns (Linux, Windows) | Always: it fixes HTTP/3, TLS, DNS, and Zstandard vulnerabilities, and RSA signatures over SHA-3 -- test private-CA connections first |
+
+**Default to the newest patch.** Each patch fixes regressions from the ones before it (listed per
+release in the migration references), so pinning an older "known good" 1.4.x keeps known bugs.
+Before moving a codebase up, read the "Changes under existing code" column for every release in
+between: those are the edits an upgrade can force.
+
 ## Most Likely to Bite
 
 1. **`Bun.cron` now uses local time.** `cron.parse()` and in-process `cron(schedule, handler)`
@@ -133,7 +153,8 @@ Check `bun --version` before applying any of this. On 1.3.x the pre-1.4 behavior
 
 ## Files, Modules, Parsers
 
-- **`fs.rmdir` rejects `{ recursive: true }`** with `ERR_INVALID_ARG_VALUE`. Use
+- **`fs.rmdir` rejects `{ recursive: true }`** with `ERR_INVALID_ARG_VALUE` (release notes; 1.5.0
+  still removes the tree: `migration-1.5.md`, Known Issues). Use
   `fs.rm(path, { recursive: true, force: true })`.
 - **Exceptions thrown inside `node:fs`, `node:dns`, and `crypto.pbkdf2` callbacks** are now
   `uncaughtException`, not `unhandledRejection`. Move the handler.

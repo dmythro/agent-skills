@@ -1,159 +1,97 @@
 # Standalone Executables and Bytecode
 
 > `bun build --help` is authoritative for flags. Concepts:
-> `node_modules/bun-types/docs/bundler/` (`executables.mdx`, `bytecode.mdx`,
-> `standalone-html.mdx`). Every other `bun build` flag: `bundling.md`. 1.4 changes:
-> `migration-1.4.md`.
+> `node_modules/bun-types/docs/compiler/` (`executables.mdx`, `bytecode.mdx`, `size.mdx`; under
+> `bundler/` before 1.5). Ahead-of-time compilation (`bun compile`): `aot-compiler.md`. Every
+> other `bun build` flag: `bundling.md`.
 
-## Standalone Executables (--compile)
+## bun build --compile
 
-Create self-contained executables that include Bun runtime.
+Bundles the code with the Bun runtime into one executable that runs JavaScript on the JIT.
+`bun compile` (v1.5+, experimental) compiles to machine code instead; `--no-aot` there equals
+this.
 
 ```bash
-bun build --compile [flags] <entrypoint>
+bun build --compile ./cli.ts --outfile myapp
+bun build --compile --trim ./cli.ts --outfile myapp          # drop unused Bun/Node APIs (v1.5+, experimental)
+bun build --compile --target bun-linux-x64 ./cli.ts --outfile myapp-linux
 ```
 
-### Compile-Specific Flags
+Hello world on macOS arm64, Bun 1.5.0: 139.5 MB; `--trim` 71.5 MB; `bun compile` 53.5 MB;
+`bun compile --trim` 20.2 MB. A 1.5 executable embeds the whole `bun` binary, so it is larger
+than a 1.4.x one.
 
 | Flag | Description |
 |---|---|
-| `--compile` | Create standalone executable (implies `--production`) |
-| `--target platform` | Cross-compile target (see below) |
-| `--outfile name` | Output executable name |
-| `--minify` | Minify bundled code |
-| `--asset path` | Embed a file or directory, preserving relative paths (v1.4+) |
-| `--bytecode`, `--bytecode-depth N` | Embed the bytecode cache in the executable (see Bytecode below); ESM bytecode requires `--compile` |
-| `--bytecode-order file[,file]` | Lay the bytecode out by the order file(s) a run wrote via `BUN_BYTECODE_ORDER_OUT`; requires `--compile --bytecode` (v1.4.3+) |
-| `--compile-jit-policy N` | Start the executable with JIT tier-up thresholds scaled by `N` (default `1`, normal); pair with `Bun.unsafe.setJITPolicy(1)` (v1.4.3+) |
-| `--compile-exec-argv args` | Prepend arguments to the executable's `execArgv` |
-| `--compile-executable-path path` | Use a local Bun binary instead of downloading one when cross-compiling (v1.3.6+) |
-| `--compile-autoload-tsconfig` | Re-enable runtime `tsconfig.json` loading (**off by default since v1.3.4**) |
-| `--compile-autoload-package-json` | Re-enable runtime `package.json` loading (**off by default since v1.3.4**) |
-| `--no-compile-autoload-dotenv` | Disable `.env` autoloading (on by default) |
-| `--no-compile-autoload-bunfig` | Disable `bunfig.toml` autoloading (on by default) |
-| `--windows-icon`, `--windows-title`, `--windows-publisher`, `--windows-version`, `--windows-description`, `--windows-copyright`, `--windows-hide-console` | Windows executable metadata |
+| `--target bun-<os>-<arch>[-musl]` | Cross-compile: `linux-x64`, `linux-arm64`, `linux-x64-musl`, `linux-arm64-musl`, `darwin-x64`, `darwin-arm64`, `windows-x64`, `windows-arm64` |
+| `--compile-executable-path path` | Use a local Bun binary for the target instead of downloading one |
+| `--trim`, `--trim-locales en,de` | Remove the APIs the code never calls (v1.5+); calling one throws `ERR_FEATURE_REMOVED`, importing a removed module (`bun:sqlite`) throws `ERR_MODULE_NOT_FOUND`. `--trim-locales` implies `--trim`, no effect on macOS |
+| `--asset path` | Embed a file or directory, keeping relative paths |
+| `--compile-exec-argv args` | Prepend to the executable's `execArgv` |
+| `--compile-autoload-dotenv` / `--no-...` | `.env` at run time: default on (off for `--aot`) |
+| `--compile-autoload-bunfig` / `--no-...` | `bunfig.toml` at run time: default on (off for `--aot` and `--trim`) |
+| `--compile-autoload-tsconfig`, `--compile-autoload-package-json` | Off by default |
+| `--bytecode`, `--bytecode-depth N`, `--bytecode-order file`, `--compile-jit-policy N` | Startup tuning, below |
+| `--disallow-code-generation-from-strings[=strict]` | `eval()` / `new Function()` throw; `strict` runs only the code inside the executable (`running-and-execution.md`) |
+| `--windows-icon`, `--windows-title`, `--windows-publisher`, `--windows-version`, `--windows-description`, `--windows-copyright`, `--windows-hide-console` | Windows metadata |
 
-**Changed in v1.3.4:** compiled binaries no longer auto-load `tsconfig.json` or `package.json`
-from the runtime working directory, so a binary can no longer pick up unrelated config from
-wherever it happens to run. `.env` and `bunfig.toml` still auto-load.
+- `process.env.NODE_ENV` is inlined as `"production"` unless `--development`.
+- `child_process.fork("./worker.js")` runs that file (v1.5+); 1.4.x started the program again.
+  To restart the program: `fork(process.argv[1])`.
+- The Linux runtime sits in a `.bun` ELF section, so execute-only binaries work.
 
-**Changed in v1.4.4 -- `=strict` executables run only the code they embed.** Built with
-`--compile-exec-argv="--disallow-code-generation-from-strings=strict"`, an executable refuses to
-`import()`, `require()`, or start a `Worker` from a JavaScript or TypeScript file on disk -- even a
-file it just wrote, which 1.4.3 ran -- and exits on `--preload` in `BUN_OPTIONS`. JSON, TOML, YAML,
-and SQLite files on disk still load; `.txt` and `.md` imports from disk are refused -- read text
-with `Bun.file()`, and bundle any code that must run into the executable
-(`running-and-execution.md`).
+## Embedding Assets
 
-### Startup Tuning (v1.4.3+)
-
-`--compile --bytecode` executables start faster in 1.4.3 on their own: ESM builds embed a
-pre-resolved module graph and load every bundled module in one pass (a ~2,300-module CLI: 698 ms
-to 579 ms to its first prompt). Two opt-in steps go further.
-
-**Profile-guided bytecode layout.** Record which functions a real run uses, then rebuild so that
-bytecode sits together at the front of the file, and the executable reads and decodes less of
-itself (one large CLI: cold start 1.01 s to 0.53 s):
+A file the code reads by path is not in the executable unless embedded: `Bun.file()` finds
+nothing at `import.meta.dir` (`/$bunfs/root`) otherwise.
 
 ```bash
-bun build --compile --bytecode ./cli.ts --outfile myapp
-BUN_BYTECODE_ORDER_OUT=myapp.order ./myapp --help      # run it the way users do; written on exit
-bun build --compile --bytecode --bytecode-order=myapp.order ./cli.ts --outfile myapp
+bun build ./build/index.js --compile --asset ./build/client --asset ./build/prerendered --outfile server
 ```
 
 ```typescript
-await Bun.build({
-  entrypoints: ['./cli.ts'],
-  bytecode: true,
-  compile: { outfile: './myapp', bytecodeOrder: './myapp.order' },   // false/null = no profile
-})
-```
-
-- Functions are matched by a hash of their syntax, not by name or position, so an older
-  profile still applies -- commit or cache it. Changed functions go right after the recorded
-  ones, and one profile works for every `--target`.
-- `--bytecode-order=interactive.order,oneshot.order` covers several ways of starting the app,
-  most common first. `%p` in `BUN_BYTECODE_ORDER_OUT` becomes the process id; Workers are
-  recorded too.
-- Only the layout changes: the program behaves the same and builds stay reproducible.
-  `bytecodeOrderStats()` from `bun:jsc` returns `{ hot, cold, unknown, ... }` inside such an
-  executable (`null` anywhere else) -- a growing `cold` share means record again.
-
-**JIT policy.** Run-once startup code rarely pays back JIT compilation. `--compile-jit-policy N`
-(`compile: { jitPolicy: N }`) scales the tier-up thresholds so that code stays in the
-interpreter; restore the normal policy once the app is interactive:
-
-```typescript
-await renderFirstScreen()
-Bun.unsafe.setJITPolicy(1)   // a finite number >= 1; RangeError below 1
-```
-
-### Embedding Assets
-
-A file the code reads by path is not in the executable unless the build embeds it -- `Bun.file()`
-finds nothing at `import.meta.dir` (`/$bunfs/root`) otherwise. `--asset` (v1.4+) embeds a file or
-a whole directory with original filenames, so `path.join(import.meta.dir, ...)` resolves the same
-as on disk.
-
-```bash
-bun build ./build/index.js --compile \
-  --asset ./build/client --asset ./build/prerendered \
-  --outfile server
-```
-
-For one file, import it: `with { type: 'file' }` embeds it and yields its `/$bunfs/` path.
-
-```typescript
-import dataPath from './data.json' with { type: 'file' }
+import dataPath from './data.json' with { type: 'file' }   // one file: embedded, yields its /$bunfs/ path
 const data = await Bun.file(dataPath).json()
 ```
 
-`node:fs` treats `/$bunfs/` as a real directory tree -- `existsSync`, `statSync`, `lstatSync`,
-`accessSync`, `readdirSync`, and `fs.promises.readdir` (including `withFileTypes` and
-`recursive`) all work on embedded paths. Static file servers that enumerate a directory at
-startup run unmodified inside the binary.
+`node:fs` reads `/$bunfs/` like a directory tree (`existsSync`, `statSync`, `readdirSync`
+recursive), so static servers that list a directory at startup run unmodified. Embedded files
+are read-only. `Bun.isStandaloneExecutable` tells whether the code runs inside one, without
+allocating.
 
-Check whether you are inside one with `Bun.isStandaloneExecutable` (v1.4+) -- unlike
-`Bun.embeddedFiles.length > 0`, reading it allocates nothing.
+## Startup Tuning
 
-### Cross-Compilation Targets
-
-```bash
-bun build --compile --target bun-linux-x64 ./app.ts
-bun build --compile --target bun-linux-arm64 ./app.ts
-bun build --compile --target bun-darwin-x64 ./app.ts
-bun build --compile --target bun-darwin-arm64 ./app.ts
-bun build --compile --target bun-windows-x64 ./app.ts
-```
-
-On Linux (v1.3.12+), the runtime is embedded via a dedicated `.bun` ELF section instead of being read from `/proc/self/exe`, which allows execute-only (non-readable) standalone binaries.
-
-Cross-compiling with `--bytecode` works for every target as of v1.4.1, `bun-windows-x64` from
-macOS or Linux included. The bytecode cache format is identical on all platforms, so builds are
-byte-identical.
-
-Bun's runtime also ships native first-party builds for FreeBSD and Android (v1.3.14+), alongside Linux, macOS, and Windows -- these are runtime platforms, not `--compile` targets.
-
-### Browser Target (v1.3.10+)
-
-Compile to a self-contained HTML file that runs in the browser:
+**Bytecode.** `--bytecode` stores precompiled bytecode (about 3x the source size). Without
+`--compile` it writes `<out>.jsc` beside CommonJS output (`--target bun`); ES module bytecode
+needs `--compile`. `--bytecode-depth N` precompiles only N nesting levels (`0` = top level);
+`--no-optimize-bytecode` skips the build-time optimizer. Cross-compiled bytecode is
+byte-identical on every target.
 
 ```bash
-bun build --compile --target=browser ./app.tsx --outfile ./dist/app.html
+bun build ./index.ts --target=bun --bytecode --outdir=./dist            # dist/index.js + .jsc
+bun build ./cli.ts --compile --bytecode --format=esm --outfile=mycli
 ```
 
-Produces a single HTML file with all JS/CSS inlined -- useful for distributing single-file web apps. As of v1.3.13, file-loader assets (images, fonts) are also inlined as data URIs, so the output is truly self-contained.
-
-## Bytecode
-
-| Flag | Description |
-|---|---|
-| `--bytecode` | Write a `.jsc` bytecode cache next to the output (`--target bun`); CommonJS output by default and needs no `--compile`. ES modules (`--format=esm`) need `--compile`, since v1.3.9 -- enabling top-level await, `import.meta`, dynamic imports, and code splitting, where bytecode used to force CommonJS. About 3x the source size as of v1.4.1 |
-| `--bytecode-depth N` | Compile only the top N nesting levels ahead of time; `0` is top-level only, deeper functions compile on first call. `bytecodeDepth` in `Bun.build()` with `bytecode: true` (v1.4.1+) |
-| `--no-optimize-bytecode` | Skip JavaScriptCore's build-time optimization passes over the generated bytecode. `optimize: { bytecode: false }` in `Bun.build()` (v1.4.3+) |
+**Profile-guided layout.** Record which functions a real run uses, rebuild with them first
+(one CLI: cold start 1.01 s to 0.53 s):
 
 ```bash
-bun build ./index.ts --target=bun --bytecode --outdir=./dist          # dist/index.js + dist/index.js.jsc
-bun build ./cli.ts --compile --bytecode --format=esm --outfile=mycli  # ESM bytecode: --compile required
+bun build --compile --bytecode ./cli.ts --outfile myapp
+BUN_BYTECODE_ORDER_OUT=myapp.order ./myapp --help      # run it as users do; written on exit
+bun build --compile --bytecode --bytecode-order=myapp.order ./cli.ts --outfile myapp
 ```
 
+Functions match by a hash of their syntax, so an old profile still applies: commit it. Several
+files (`a.order,b.order`) cover several start modes, most common first; `%p` in
+`BUN_BYTECODE_ORDER_OUT` becomes the process id. `bytecodeOrderStats()` from `bun:jsc` returns
+`{ hot, cold, unknown, ... }` inside such an executable: a growing `cold` share means record
+again. `Bun.build()`: `bytecode: true, compile: { outfile, bytecodeOrder }`.
+
+**JIT policy.** `--compile-jit-policy N` (`compile: { jitPolicy: N }`) keeps run-once startup
+code in the interpreter; call `Bun.unsafe.setJITPolicy(1)` once the app is interactive.
+
+## Browser Target
+
+`bun build --compile --target=browser ./index.html --outfile ./dist/app.html` writes one HTML file
+with JS, CSS and file-loader assets inlined. The entry must be HTML: with `./app.tsx` Bun 1.5.0
+silently builds a native executable instead.

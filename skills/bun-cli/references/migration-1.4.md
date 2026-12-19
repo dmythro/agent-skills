@@ -5,7 +5,24 @@ this file is for upgrading a repo or a CI pipeline written against 1.3.x, plus t
 1.4.2 changes at the end; 1.4.3 and 1.4.4 are in `migration-1.4.3.md` and `migration-1.4.4.md`.
 Runtime and API changes live in the `bun-api` skill's `references/migration-1.4.md`.
 
-Run `bun --version` first. On 1.3.x the pre-1.4 behavior still holds.
+Run `bun --version` first. On 1.3.x the pre-1.4 behavior still holds. Upgrading to 1.5: `migration-1.5.md`.
+
+## Version Guide: 1.4.x
+
+| Release | Adds | Changes under existing projects | Upgrade to it when |
+|---|---|---|---|
+| **1.4.0** (2026-08-20) | `bun audit fix`, `bun dedupe`, `bun prune`, `bun why`, `bun pm licenses` / `diff`, `--filter` on `add` / `remove` / `update`, `--catalog`, `bun test --timings`, `--react-compiler`, `--asset` | `bun.lock` v2 / v3 (Bun 1.3 reads neither), strict-TOML `bunfig.toml`, `bun update` moves transitive dependencies, `resetAllMocks()` drops implementations | You want the 1.4 tooling -- check every CI Bun pin and `bunfig.toml` first |
+| **1.4.1** (2026-09-04) | `--offline` / `--prefer-offline`, self-contained workspaces, `--min-chunk-size`, `--bytecode-depth`, `--env-file` from pipes, `--no-ffi-cc` | Fewer, smaller split chunks plus `modulepreload` links (build snapshots change) | Never as a target: its bundler can rename a nested `var` onto a `let`, so Elysia bundles fail to load -- go to 1.4.2 or later |
+| **1.4.2** (2026-09-05) | Nothing (bugfix release) | -- | You are on 1.4.1, or `bun install` panics with `range end index out of range` |
+| **1.4.3** (2026-10-10) | `bun check` / `--check`, `--bytecode-order`, `--compile-jit-policy`, `[hash9]`-`[hash13]` | Installs cache only what they place (an `--offline` cache needs a full warm-up install), `--disallow-code-generation-from-strings` enforced, `Bun.build({ tsconfig })` honored, `--coverage-reporter` implies `--coverage` | You want type checking without `tsc`, or large `--splitting` builds fail with `Multiple files share the same output path` |
+| **1.4.4** (2026-10-22) | `bun fmt`, `bun pm fetch`, `bun pm cache pack` / `unpack` / `prune`, `bun publish --recursive`, `packageExtensions`, `link:./path`, `--libc`, `bun check --no-script`, Yarn Berry lockfile migration | Unknown package-manager flags exit 1 and npm/Yarn/pnpm flags are translated, pnpm-style peer resolution, stricter coverage counts, the hoisted linker removes dependencies dropped from `package.json` | You want a built-in formatter, a Berry migration, `bun install` retries that survive registry blips, or the fixes for 133 closed `bun install` issues -- run CI once to catch flag errors and `coverageThreshold` drops |
+| **1.4.5** (2026-11-19) | Nothing (security release; every `--help` matches 1.4.4) | Installs refuse a private registry's root (`--cafile`, bunfig `cafile`, `NODE_EXTRA_CA_CERTS`) whose extensions forbid the chain: `INVALID_PURPOSE` or `PATH_LENGTH_EXCEEDED` `downloading package manifest` (`install-and-lockfile.md`) | Always: it fixes TLS, DNS, and HTTP/3 vulnerabilities -- run one install against a private-CA registry first |
+
+**Default to the newest patch.** Each patch fixes regressions from the ones before it (listed per
+release in this file, `migration-1.4.3.md`, and `migration-1.4.4.md`), so
+pinning an older "known good" 1.4.x keeps known bugs. Before moving a project up, read the
+"Changes under existing projects" column for every release in between: those are the edits an
+upgrade can force.
 
 ## Most Likely to Bite
 
@@ -36,7 +53,8 @@ Run `bun --version` first. On 1.3.x the pre-1.4 behavior still holds.
   no longer installs a package named `x`, and `add`/`remove --filter '*'` excludes the root.
 - **A plain `bun add x` writes `catalog:`** when the workspace's default catalog already lists
   `x`. `bun audit fix` may rewrite exact pins. `--frozen-lockfile --lockfile-only` writes
-  nothing, and override or catalog changes fail a frozen install.
+  nothing when `package.json` changed (exit 1; converting `bun.lockb` with `--save-text-lockfile`
+  still writes `bun.lock`), and override or catalog changes fail a frozen install.
 - **One-time lockfile churn** on the first install after upgrading for projects with `catalog:`
   peers, dead `pkg@range` override rows, or nested optional-peer placements that differ from a
   fresh resolve.

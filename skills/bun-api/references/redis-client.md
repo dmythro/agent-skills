@@ -1,206 +1,82 @@
 # Redis Client Reference
 
-## Bun.redis
-
-Built-in Redis client with zero dependencies. Works with Redis and Valkey servers.
+Built-in Redis / Valkey client, zero dependencies. Replaces `ioredis` and `redis`.
 
 > Full API: `node_modules/bun-types/docs/runtime/redis.mdx`.
 
-**Changed in 1.4 -- TLS and URL validation.** A `rediss://` client verifies the server
-certificate against the host in the URL, as the Postgres and MySQL clients do, and rejects the
-first command with `ERR_TLS_CERT_ALTNAME_INVALID` on mismatch. Reaching Redis by IP or through
-a port-forward to `localhost` now fails -- connect by the name on the certificate, or pass
-`tls: { rejectUnauthorized: false }`. `new Bun.RedisClient("redis://host/notadb")` throws
-instead of silently connecting to database `0`, and `expire()` throws on `NaN`/`undefined`
-seconds instead of sending `EXPIRE key 0`.
-
-### Connection
+## Connection
 
 ```typescript
-import { redis, RedisClient } from "bun"
+import { redis, RedisClient } from 'bun'
 
-// Default client -- reads from environment variables:
-// REDIS_URL, VALKEY_URL, or defaults to redis://localhost:6379
-await redis.set("key", "value")
-const value = await redis.get("key")
+await redis.set('key', 'value')   // default client: REDIS_URL, then VALKEY_URL, then redis://localhost:6379
 
-// Custom client with connection string
-const clientFromUrl = new RedisClient("redis://username:password@localhost:6379")
-
-// Custom client with options
-const clientWithOptions = new RedisClient({
-  url: "redis://localhost:6379",
-  // Or individual fields:
-  hostname: "localhost",
-  port: 6379,
-  username: "default",
-  password: "secret",
-  tls: true,
-  db: 0,
+const client = new RedisClient('rediss://user:pass@cache.example.com:6380/2', {
+  maxRetries: 3,                  // lower it to fail fast (see Reconnects)
+  connectionTimeout: 2_000,
+  tls: { checkServerIdentity },   // v1.5+
 })
-```
-
-### String Commands
-
-```typescript
-await redis.set("key", "value")
-await redis.get("key")                        // "value" | null
-await redis.del("key")                        // number of keys deleted
-await redis.exists("key")                     // 0 | 1
-
-// With expiration
-await redis.set("session", "data", "EX", 3600)  // expires in 1 hour
-await redis.set("temp", "data", "PX", 5000)     // expires in 5 seconds (ms)
-
-// Set if not exists
-await redis.setnx("lock", "holder")
-
-// Increment/decrement
-await redis.incr("counter")                   // increment by 1
-await redis.incrby("counter", 5)              // increment by N
-await redis.decr("counter")
-await redis.decrby("counter", 3)
-
-// Multiple keys
-await redis.mget("key1", "key2", "key3")      // (string | null)[]
-await redis.mset("key1", "val1", "key2", "val2")
-```
-
-### Hash Commands
-
-```typescript
-await redis.hset("user:1", "name", "Alice", "email", "alice@example.com")
-await redis.hget("user:1", "name")            // "Alice"
-await redis.hgetall("user:1")                 // ["name", "Alice", "email", "alice@example.com"]
-await redis.hdel("user:1", "email")
-await redis.hexists("user:1", "name")         // 0 | 1
-await redis.hincrby("user:1", "visits", 1)
-```
-
-### List Commands
-
-```typescript
-await redis.lpush("queue", "item1", "item2")  // push to left
-await redis.rpush("queue", "item3")            // push to right
-await redis.lpop("queue")                      // pop from left
-await redis.rpop("queue")                      // pop from right
-await redis.lrange("queue", 0, -1)             // get all items
-await redis.llen("queue")                      // length
-```
-
-### Set Commands
-
-```typescript
-await redis.sadd("tags", "js", "ts", "bun")
-await redis.smembers("tags")                   // all members
-await redis.sismember("tags", "bun")           // 0 | 1
-await redis.srem("tags", "js")
-await redis.scard("tags")                      // count
-```
-
-### Sorted Set Commands
-
-```typescript
-await redis.zadd("leaderboard", 100, "alice", 200, "bob")
-await redis.zrange("leaderboard", 0, -1)               // by rank
-await redis.zrangebyscore("leaderboard", 0, 150)        // by score
-await redis.zscore("leaderboard", "alice")               // "100"
-await redis.zrem("leaderboard", "alice")
-await redis.zincrby("leaderboard", 50, "bob")
-```
-
-### Key Expiration
-
-```typescript
-await redis.expire("key", 3600)               // set TTL in seconds
-await redis.pexpire("key", 5000)               // set TTL in milliseconds
-await redis.ttl("key")                         // remaining TTL in seconds
-await redis.pttl("key")                        // remaining TTL in ms
-await redis.persist("key")                     // remove expiration
-```
-
-### Pub/Sub
-
-```typescript
-import { RedisClient } from "bun"
-
-// Subscriber
-const subscriber = new RedisClient("redis://localhost:6379")
-await subscriber.connect()
-
-await subscriber.subscribe("channel", (message, channel) => {
-  console.log(`${channel}: ${message}`)
-})
-
-// Publisher (use a separate client)
-const publisher = new RedisClient("redis://localhost:6379")
-await publisher.connect()
-
-await publisher.publish("channel", "Hello everyone!")
-
-// Cleanup
-subscriber.close()
-publisher.close()
-```
-
-### Pipeline
-
-Send multiple commands in a single round trip:
-
-```typescript
-const results = await redis.pipeline()
-  .set("key1", "val1")
-  .set("key2", "val2")
-  .get("key1")
-  .get("key2")
-  .exec()
-// results: array of command results
-```
-
-### Connection Management
-
-```typescript
-const client = new RedisClient("redis://localhost:6379")
-
-// Explicit connect (optional -- commands auto-connect)
-await client.connect()
-
-// Close connection
+await client.connect()            // optional: commands connect on first use
 client.close()
-
-// Check if connected
-client.isOpen  // boolean
 ```
 
-### Common Patterns
+- **`rediss://` verifies the certificate against the URL host.** A mismatch rejects the first
+  command with `ERR_TLS_CERT_ALTNAME_INVALID`, so reaching Redis by IP or through a port-forward
+  to `localhost` fails: connect by the certificate's name, or pass the name it carries as
+  `tls: { serverName: 'redis.internal' }`. Never `rejectUnauthorized: false`: anyone could then
+  impersonate the server and receive its credentials.
+- An invalid database in the URL (`redis://host/notadb`) throws; a database the server refuses
+  makes `connect()` reject (v1.5+; 1.4 wrote to database `0`). An empty `REDIS_URL` counts as
+  unset (v1.5+).
+- Errors: authentication, timeout, and TLS failures have their own codes (v1.5+; 1.4 reported
+  all as `ERR_REDIS_CONNECTION_CLOSED`). Once retries run out the error is
+  `ERR_REDIS_CONNECTION_CLOSED` `Max reconnection attempts reached`; the cause (`connect
+  ECONNREFUSED 127.0.0.1:6379`, `WRONGPASS`) is on `error.cause`.
+
+## Commands
+
+Every Redis command is a method (`get`, `set`, `del`, `exists`, `incr`, `incrby`, `increx`
+(v1.5+), `mget`, `mset`, `hset`, `hget`, `hgetall`, `hincrby`, `lpush`, `rpop`, `lrange`,
+`sadd`, `smembers`, `zadd`, `zrange`, `zscore`, `expire`, `ttl`, `persist`, ...);
+`client.send(command, args)` sends anything else.
 
 ```typescript
-// Session store
-async function getSession(sessionId: string) {
-  const data = await redis.get(`session:${sessionId}`)
-  return data ? JSON.parse(data) : null
-}
+await redis.set('session:1', JSON.stringify(data), 'EX', 3600)   // options as trailing arguments
+await redis.hset('user:1', 'name', 'Alice', 'email', 'a@example.com')
+const [, a] = await Promise.all([redis.set('a', '1'), redis.get('a')])   // no pipeline(): concurrent commands are pipelined
 
-async function setSession(sessionId: string, data: object, ttlSeconds = 3600) {
-  await redis.set(`session:${sessionId}`, JSON.stringify(data), "EX", ttlSeconds)
-}
-
-// Rate limiter
-async function checkRateLimit(ip: string, maxRequests = 100, windowSeconds = 60) {
-  const key = `ratelimit:${ip}`
-  const current = await redis.incr(key)
-  if (current === 1) {
-    await redis.expire(key, windowSeconds)
-  }
-  return current <= maxRequests
-}
-
-// Cache with TTL
-async function cached<T>(key: string, ttl: number, fn: () => Promise<T>): Promise<T> {
-  const hit = await redis.get(key)
-  if (hit) return JSON.parse(hit)
-  const result = await fn()
-  await redis.set(key, JSON.stringify(result), "EX", ttl)
-  return result
-}
+const png = await redis.hget('images', 'logo', { buffer: true })   // Buffer, not string (v1.5+)
 ```
+
+- **`{ buffer: true }` (v1.5+)** returns stored bytes as a `Buffer`, on `send()` and the 78
+  commands that return stored values. `getBuffer()` is deprecated, and `dump()` returns a
+  `Buffer`. Buffers written to hashes are stored as bytes (1.4 stored text such as `"255,216"`).
+- **Arguments are validated (v1.5+).** `set(key, value, undefined, 'NX')` throws
+  `set() cannot send NX after a null or undefined argument` -- 1.4 silently dropped `NX`; the
+  same holds for `mget`, `hmget`, `zmscore`, `hset`, `hincrby`. A `Bun.file()` argument throws
+  (1.4 sent an empty string). `expire()` throws on `NaN` or `undefined` seconds.
+- `WITHSCORES` replies with `REV` or `LIMIT` are typed as pairs (v1.5+), not `string[]`.
+
+## Pub/Sub
+
+Subscribe on a dedicated client: once subscribed, a client can only call the subscription
+methods, `pubsub()`, and `ping()`.
+
+```typescript
+const sub = await redis.duplicate()
+await sub.subscribe('events', (message, channel) => console.log(channel, message))
+
+await redis.publish('events', 'hello')   // publish from another client
+```
+
+- **After a reconnect the client resubscribes its channels (v1.5+).** Remove any
+  `subscribe()` call from `onconnect`, or it subscribes twice. `psubscribe()` patterns are not
+  restored -- resubscribe those yourself.
+- Subscribing over a RESP2 connection rejects (v1.5+); 1.4 succeeded and never delivered.
+
+## Reconnects
+
+The client retries while the server is down, silent, busy, or at `maxclients`, and reselects
+the database after reconnecting (v1.5+). Queued commands can wait almost 4 minutes before
+rejecting: set `maxRetries` (and `connectionTimeout`) low where a request must fail fast.
+`--redis-preconnect` connects to `REDIS_URL` at startup.

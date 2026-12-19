@@ -2,31 +2,35 @@
 
 Copy-paste ready `Bash(command:*)` patterns for Claude Code `settings.json` or OpenCode config. Covers read-only and commonly safe `bun` commands.
 
-`Bash(x:*)` is a **prefix** match, so it also matches subcommands. Two 1.4 additions make the
+`Bash(x:*)` is a **prefix** match, so it also matches subcommands and extra flags. That makes the
 obvious broad patterns unsafe:
 
 - **`Bash(bun audit:*)` also allows `bun audit fix`**, which upgrades packages and installs -- and
   so does any audit pattern ending in `:*`: Bun takes the subcommand from the first positional
-  argument even after a flag, so `bun audit --json fix` runs fix (Bun 1.4.5).
+  argument even after a flag, so `bun audit --json fix` runs fix.
 - **`Bash(bun pm:*)` also allows** `bun pm trust`, `bun pm cache rm`, `bun pm version`,
-  `bun pm pkg set|delete`, and `bun pm migrate`, all of which mutate state -- and, as of v1.4.4,
-  `bun pm fetch` and `bun pm cache prune|pack|unpack`, which write to the shared cache or to disk.
+  `bun pm pkg set|delete`, `bun pm migrate`, `bun pm fetch`, and `bun pm cache prune|pack|unpack`,
+  all of which write to the project, the shared cache, or disk.
 
 Use the exact patterns below for those two; an audit flag combination not listed needs its own exact pattern.
 
-**`bun check` (v1.4.3+) is not always read-only.** It type checks and never writes files --
-unless `package.json` defines a `check` script, which it then runs like `bun run check`. It
-therefore sits with the script patterns below, not the inspection list. `bun --check <file>`
-runs the file after checking it, so it is never read-only.
+**`bun check` is not always read-only.** It runs a `check` script when `package.json` has one,
+and `-i` (or `incremental` in `tsconfig.json`) writes `tsconfig.bun-check.tsbuildinfo`. It sits
+with the script patterns below. `bun --check <file>` runs the file after checking it.
 
-**`bun fmt` (v1.4.4+) writes files, and only one form of it is read-only.** `--check` writes
+**`bun fmt` writes files, and only one form of it is read-only.** `--check` writes
 nothing, but a `fmt` script in `package.json` takes over `bun fmt --check` the way a `check`
 script takes over `bun check`, and `-w` / `--write` overrides `--check` wherever it appears -- so a
 prefix pattern such as `Bash(bun fmt --check:*)` would also allow `bun fmt --check --write`. Allow
 only the exact `Bash(bun fmt --no-script --check)`.
 
-**`bun install --dry-run` ran the project's lifecycle scripts before v1.4.4.** On 1.4.4 and later
-it writes nothing and runs nothing; on an older Bun it is not a read-only probe.
+**`bun lint` (v1.5+) runs project code.** A `lint` script takes over `bun lint`, ESLint plugins Bun
+does not run natively execute as JavaScript, and a prefix pattern would also allow `--fix`,
+`--fix-dangerously`, or `-o file`. It sits with the script patterns, in exact forms only.
+`bun compile` writes an executable: not included.
+
+**`bun install --dry-run` runs lifecycle scripts on Bun 1.4.3 and older**; on 1.4.4+ it writes
+and runs nothing. Leave both `bun install --dry-run` patterns out where an older Bun may run.
 
 ## Read-Only / Inspection
 
@@ -60,16 +64,15 @@ it writes nothing and runs nothing; on an older Bun it is not a read-only probe.
 "Bash(bun fmt --no-script --check)"
 ```
 
-`bun prune --check` and `bun fmt --no-script --check` are v1.4.4+; `bun install --dry-run` is
-read-only from v1.4.4 on (see above).
-
 ## Script Execution (Project-Specific)
 
-These run project-defined scripts -- safe if your scripts are read-only:
+These run project code -- scripts, tests, lint plugins -- safe if that code is read-only:
 
 ```json
 "Bash(bun run:*)",
 "Bash(bun test:*)",
+"Bash(bun lint --no-script)",
+"Bash(bun lint --doctor)",
 "Bash(bun check:*)"
 ```
 
@@ -99,6 +102,8 @@ Note: `bun run` covers all package.json scripts including `dev`, `build`, `lint`
       "Bash(bun prune --dry-run:*)",
       "Bash(bun prune --check:*)",
       "Bash(bun fmt --no-script --check)",
+      "Bash(bun lint --no-script)",
+      "Bash(bun lint --doctor)",
       "Bash(bun run:*)",
       "Bash(bun test:*)",
       "Bash(bun check:*)"
@@ -119,8 +124,10 @@ These modify project state and should go through the approval flow:
 - `bun prune` -- deletes from node_modules (`--dry-run` is safe)
 - `bun pm trust <names>` / `bun pm trust --all` -- enables lifecycle scripts
 - `bun pm cache rm` -- clears the shared cache, the global virtual store, and cached `bunx` packages for every project
-- `bun pm fetch` / `bun pm cache prune|pack|unpack` -- fill or prune the shared cache, or write a pack file (v1.4.4+)
-- `bun fmt` -- rewrites files in place; a `fmt` script runs instead when `package.json` has one (v1.4.4+)
+- `bun pm fetch` / `bun pm cache prune|pack|unpack` -- fill or prune the shared cache, or write a pack file
+- `bun fmt` -- rewrites files in place; a `fmt` script runs instead when `package.json` has one
+- `bun lint --fix` (and `--fix-suggestions`, `--fix-dangerously`, `-o file`) -- rewrites files; a `lint` script runs instead when `package.json` has one
+- `bun compile` / `bun build --compile` -- writes an executable
 - `bun pm version` / `bun pm pkg set|delete|fix` -- edits package.json and can create a git tag
 - `bun pm migrate` -- writes a new lockfile
 - `bun build` -- writes output files

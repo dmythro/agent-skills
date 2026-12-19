@@ -3,29 +3,28 @@
 > `bun fmt --help --all` is authoritative for flags. Full guide:
 > `node_modules/bun-types/docs/format/index.mdx`, migration guides in
 > `docs/guides/format/migrate-from-prettier.mdx` and `migrate-from-oxfmt.mdx`, and the `[fmt]` keys
-> in `docs/runtime/bunfig.mdx` (v1.4.4+).
+> in `docs/runtime/bunfig.mdx`.
 
-`bun fmt` (v1.4.4+) is a Prettier-compatible formatter built into Bun. It formats JavaScript,
+`bun fmt` is a Prettier-compatible formatter built into Bun. It formats JavaScript,
 TypeScript, JSX, Flow, CSS, SCSS, Less, HTML, Vue, Svelte, Angular, LWC, MJML, JSON, JSONC, JSON5,
 YAML, TOML, Markdown, MDX, GraphQL, and Handlebars, including embedded code (`<style>` in HTML,
 code blocks in Markdown, `` css`...` `` templates). It reads an existing Prettier or oxfmt config,
 needs no `prettier` package, and replaces `prettier --write`, `oxfmt`, and `lint-staged` for
-formatting. Bun 1.4.3 and older have no formatter: `bun fmt` there fails with
-`Script not found "fmt"`.
+formatting. Already-formatted JS/TS files are skipped without building a syntax tree.
 
 ## Commands
 
 ```bash
 bun fmt                              # format the current directory in place
 bun fmt src "test/**/*.ts"           # only these paths or globs
-bun fmt --check                      # write nothing; list files that need formatting
+bun fmt --check                      # (-c) write nothing; list files that need formatting
 bun fmt -l                           # --list-different: the same, without the summary line
 bun fmt --list-files                 # print what would be formatted, change nothing
 bun fmt --staged                     # only staged files, then stage them again (pre-commit)
 bun fmt --changed                    # files that differ from the default branch, untracked included
 bun fmt --changed=origin/dev         # ... from another ref
 bun fmt --stdin-filepath src/a.ts < src/a.ts   # format stdin as this file, print the result
-bun fmt --init                       # add a [fmt] section to bunfig.toml
+bun fmt --no-script --init           # add a [fmt] section to bunfig.toml (a fmt script would get --init)
 bun fmt --doctor                     # how Bun reads your config, which packages you can uninstall
 bun fmt --debug-check                # write nothing; fail if formatting would change a file's meaning
 bun fmt --no-script --check          # the formatter, even when package.json has a "fmt" script
@@ -36,11 +35,10 @@ bun fmt --no-script --check          # the formatter, even when package.json has
 | `prettier --write .` | `bun fmt --no-script` |
 | `prettier --check .` | `bun fmt --no-script --check` |
 | `oxfmt` / `oxfmt --check` | `bun fmt --no-script` / `bun fmt --no-script --check` |
-| `lint-staged` running Prettier | `bun fmt --no-script --staged` in the pre-commit hook |
+| `lint-staged` running ESLint and Prettier | `bun lint --no-script --staged --fix && bun fmt --no-script --staged` (`linting.md`) |
 
-`--no-script` keeps each replacement the formatter when `package.json` has a `fmt` script (see
-"A `fmt` Script Shadows the Formatter"); in a project without one, plain `bun fmt` is the same
-command.
+`--no-script` keeps each replacement the formatter when `package.json` has a `fmt` script; in a
+project without one, plain `bun fmt` is the same command.
 
 `bun format` is not an alias: it runs the project's `format` script, and prints
 `Script not found "format"` plus `note: The formatter is bun fmt` when there is none.
@@ -58,16 +56,10 @@ and the run exits `2`.
 
 ## A `fmt` Script Shadows the Formatter
 
-When `package.json` defines a `fmt` script, `bun fmt` runs that script and appends your flags:
-`bun fmt --check` runs `<fmt script> --check`. Inside the `fmt` script, `bun fmt` is the
-formatter. Anywhere else -- the shell and other scripts alike -- it is the script, so a
-`"format": "bun fmt --check"` script runs the `fmt` script. This mirrors `bun check` and the
-`check` script.
-
-```bash
-bun fmt --no-script            # always the formatter
-bun fmt --no-script --check    # what tools and CI steps in projects you do not control should run
-```
+With a `fmt` script in `package.json`, `bun fmt` runs it with your flags appended, from the shell
+and from other scripts alike; inside the `fmt` script, `bun fmt` is the formatter. Rules shared
+with `check`, `lint` and `compile`: `type-checking.md`, A Script Named Like the Command Shadows
+It. Tools and CI steps in projects you do not control run `bun fmt --no-script --check`.
 
 **`--write` beats `--check`.** `-w` / `--write` (accepted for Prettier compatibility, and the
 default) wins in any order: `bun fmt --check --write` formats the files and exits `0`. Never pass
@@ -100,7 +92,8 @@ options = { printWidth = 120 }
 - **A typo is an error**: an unknown key exits `2` with a suggestion
   (`Unknown key "printWidht" in [fmt]` / `Did you mean "printWidth"?`).
 - `.editorconfig` supplies `indent_style`, `indent_size`, `tab_width`, `max_line_length`, and
-  `end_of_line`; `bunfig.toml` overrides it.
+  `end_of_line`; `bunfig.toml` overrides it. With `endOfLine = "auto"`, TOML files keep CRLF
+  (v1.5+).
 - Tables tune the sorters: `[fmt.sortImports]` (`groups`, `customGroups`, `internalPattern`,
   `newlinesBetween`), `[fmt.sortTailwindcss]` (`stylesheet` for v4, `config` for v3, `functions`),
   `[fmt.svelte]`. `svelte = false` (or `--no-svelte`) leaves `.svelte` files alone.
@@ -116,7 +109,8 @@ key overrides the config file the way its flag would.
   `@ianvs/prettier-plugin-sort-imports`, `prettier-plugin-organize-imports`),
   `prettier-plugin-tailwindcss`, `prettier-plugin-packagejson`, and `prettier-plugin-svelte` are
   handled natively; they may stay in `plugins`, and their options apply.
-- **Astro and other plugin-only languages** go to the Prettier installed in the project.
+- **Astro and other plugin-only languages** go to the Prettier installed in the project; the
+  other files are still formatted natively (v1.5+; 1.4.x skipped them).
 - **An unsupported plugin** (such as `prettier-plugin-jsdoc`) is named in an error, the files it
   applies to are skipped, and the run exits `2`.
 - `bun fmt --doctor` lists which files are formatted natively and which packages can be removed.
@@ -150,7 +144,7 @@ staged and unstaged changes is not written: Bun names it and exits `2`
 
 ## Differences From Prettier
 
-Output matches Prettier 3.9.9 byte for byte on 99.1% of Prettier's own tests (release notes).
+Output matches Prettier 3.9.9 on 9,648 of Prettier's 9,731 tests (release notes).
 Deliberate differences preserve meaning where Prettier changes it: `font-family: Font\ Awesome` in
 CSS, `x |b` in a CSS selector, `<!DOCTYPE html>` and `// comment` lines in Handlebars, and trailing
 blank lines in a YAML block scalar. Syntax that only Babel parses (stage 2 proposals and below) is
